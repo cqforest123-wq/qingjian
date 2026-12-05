@@ -223,7 +223,8 @@ fn transposition_is_corrected_while_the_last_syllable_is_still_unfinished() {
     )
     .unwrap();
     let mut engine = Engine::new(dictionary);
-    // 敲反了 gn 之后还在往下敲：mignt → ming't，候选按前缀出 明天，拼音行划掉 gn
+    // 敲反了 gn 之后还在往下敲：mignt → ming't，候选按前缀出 明天；
+    // 拼音行只显示纠正后的切分，不重复画被换位的原字母（换位两字母都在纠正后串里，划了会重复）
     engine.set_input("mignt");
     let query = engine.query().unwrap();
     let correction = query.correction.clone().expect("corrected");
@@ -234,14 +235,7 @@ fn transposition_is_corrected_while_the_last_syllable_is_still_unfinished() {
         .iter()
         .map(|s| (s.text.clone(), s.kind))
         .collect();
-    assert_eq!(
-        kinds,
-        [
-            ("mi".to_owned(), MarkedKind::Typed),
-            ("gn".to_owned(), MarkedKind::Corrected),
-            ("ng't".to_owned(), MarkedKind::Typed),
-        ]
-    );
+    assert_eq!(kinds, [("ming't".to_owned(), MarkedKind::Typed)]);
     assert_eq!(query.candidates.items[0].text, "明天");
     // 再敲两键：migntia → ming'tia…，仍是 明天；选它吃掉整段原串
     engine.set_input("migntia");

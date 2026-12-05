@@ -42,16 +42,14 @@ impl Edit {
     }
 
     /// 要画删除线的原字母及其在纠正后串里的位置（画在这一位之前）；漏字没有可划的。
+    /// 换位也没有可划的：两字母都在纠正后串里、只是换了顺序，划了会在拼音行里重复出现
+    /// （`nihoa` → `ni'hoaao`）。换位只显示纠正后的切分。
     pub fn struck(&self) -> Option<(usize, String)> {
         match *self {
             Self::Substitute { index, from } => Some((index, from.to_string())),
             Self::Delete { index, removed } => Some((index, removed.to_string())),
             Self::Insert { .. } => None,
-            Self::Transpose {
-                index,
-                first,
-                second,
-            } => Some((index, format!("{first}{second}"))),
+            Self::Transpose { .. } => None,
         }
     }
 }

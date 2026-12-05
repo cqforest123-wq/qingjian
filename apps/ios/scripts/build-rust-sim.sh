@@ -1,5 +1,8 @@
 #!/bin/bash
-# 为模拟器编 Rust 静态库（aarch64-apple-ios-sim, release）。
+# 为模拟器编 Rust 静态库（仅 aarch64-apple-ios-sim, release）。
+# 只编 arm64：Rust 1.96 已无 x86_64-apple-ios-sim 目标（rustup target add 会报
+# toolchain 不支持）；模拟器的 x86_64 由 project.yml 的 EXCLUDED_ARCHS 排除，
+# 全员 Apple Silicon 机器，不影响使用。
 # Xcode 预构建脚本调用；cargo 不可用或构建失败时保留预置的 .a，不让 Xcode 构建挂掉。
 # mini 专属：/Volumes/1T/.cargo 存在时才走 FlClash 代理与该 CARGO_HOME；其他机器用默认 cargo。
 set -u

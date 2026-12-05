@@ -93,6 +93,7 @@ fn correction_transposition() {
     let st = open();
     push_str(st, "nihoa");
     assert_eq!(cands(st)[0], "你好");
+    assert_eq!(preedit(st), "ni'hao");
     qj_destroy(st);
 }
 

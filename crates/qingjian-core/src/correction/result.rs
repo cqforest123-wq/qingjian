@@ -121,6 +121,26 @@ mod tests {
     }
 
     #[test]
+    fn transposition_shows_corrected_segmentation_only() {
+        // nihoa（换位）→ nihao：纠正后的两字母都还在、只是换了顺序，
+        // 拼音行只显示纠正后的切分，不重复画被换位的原字母。
+        let correction = Correction {
+            original: "nihoa".into(),
+            corrected: "nihao".into(),
+            edit: Edit::Transpose {
+                index: 3,
+                first: 'o',
+                second: 'a',
+            },
+            segmentation: segmentation(&["ni", "hao"]),
+        };
+        assert_eq!(
+            texts(&correction.marked_segments()),
+            [("ni'hao".to_owned(), MarkedKind::Typed)]
+        );
+    }
+
+    #[test]
     fn typo_pair_is_the_syllable_around_the_edit() {
         let correction = Correction {
             original: "nihooma".into(),

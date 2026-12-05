@@ -12,6 +12,9 @@ settings:
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
+    # 模拟器只编 arm64：Rust 1.96 已无 x86_64-apple-ios-sim 目标，
+    # 预置静态库只有 arm64 切片；Release 双架构链接会失败，见 P2 报告问题 1。
+    EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
 targets:
   Qingjian:
     type: application
