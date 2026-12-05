@@ -1,0 +1,20 @@
+[package]
+name = "qingjian-ios"
+description = "iOS 键盘扩展的 Rust 侧：qingjian-core 引擎的 C ABI 封装（P1 骨架）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "qingjian_ios"
+crate-type = ["staticlib", "lib"]
+
+[dependencies]
+bamboo-slip.workspace = true
+qingjian-core.workspace = true
+qingjian-dictionary.workspace = true
+qingjian-lm.workspace = true
+
+[lints]
+workspace = true

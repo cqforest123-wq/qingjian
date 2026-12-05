@@ -4054,6 +4054,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "qingjian-ios"
+version = "0.1.1"
+dependencies = [
+ "bamboo-slip",
+ "qingjian-core",
+ "qingjian-dictionary",
+ "qingjian-lm",
+]
+
+[[package]]
 name = "qingjian-learning"
 version = "0.1.1"
 dependencies = [

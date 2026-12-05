@@ -1,0 +1,80 @@
+name: Qingjian
+# 由 xcodegen 生成：xcodegen generate（不要手改 .xcodeproj）
+options:
+  bundleIdPrefix: com.predestina.qingjian
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "27.2"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+targets:
+  Qingjian:
+    type: application
+    platform: iOS
+    sources:
+      - path: Qingjian
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.predestina.qingjian
+        PRODUCT_NAME: Qingjian
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: Qingjian/Qingjian.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Shared/QingjianFFI.h
+        INFOPLIST_KEY_CFBundleDisplayName: 青简
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        OTHER_LDFLAGS: -lqingjian_ios
+        LIBRARY_SEARCH_PATHS: $(PROJECT_DIR)/../prebuilt/sim
+    dependencies:
+      - target: QingjianKeyboard
+        embed: true
+  QingjianKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Keyboard
+      - path: Shared
+      - path: ../data/dict.qj
+        buildPhase: resources
+      - path: ../data/lm-top8.qj
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.predestina.qingjian.keyboard
+        PRODUCT_NAME: QingjianKeyboard
+        CODE_SIGN_ENTITLEMENTS: Keyboard/Keyboard.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Shared/QingjianFFI.h
+        INFOPLIST_FILE: Keyboard/Info.plist
+        OTHER_LDFLAGS: -lqingjian_ios
+        LIBRARY_SEARCH_PATHS: $(PROJECT_DIR)/../prebuilt/sim
+    preBuildScripts:
+      - name: Build Rust staticlib (sim)
+        script: '"$PROJECT_DIR"/../scripts/build-rust-sim.sh'
+        basedOnDependencyAnalysis: false
+  QingjianUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: QingjianUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.predestina.qingjian.UITests
+        TEST_TARGET_NAME: Qingjian
+    dependencies:
+      - target: Qingjian
+schemes:
+  Qingjian:
+    build:
+      targets:
+        Qingjian: all
+        QingjianKeyboard: all
+    test:
+      config: Debug
+      targets:
+        - QingjianUITests

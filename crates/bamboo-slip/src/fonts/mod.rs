@@ -11,6 +11,8 @@ pub mod directwrite;
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "ios")]
+mod ios;
 mod trak;
 mod ui_font;
 mod weight_aliases;
@@ -36,6 +38,8 @@ use android as platform;
 use linux as platform;
 #[cfg(target_os = "macos")]
 use macos as platform;
+#[cfg(target_os = "ios")]
+use ios as platform;
 
 pub struct FontLibrary {
     /// 已加载的字体。
