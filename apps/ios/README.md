@@ -1,16 +1,18 @@
-# 青简 iOS 拼音-only 版 · P1 骨架
+# 青简 iOS 拼音-only 版 · P2 拼音核心
 
-容器 App + 键盘扩展 + Rust 静态库（C ABI），26 键键盘。P1 只做到模拟器验收；
-P2 才做拼音核心细节（全拼/简拼/整句/纠错/学习）。
+容器 App + 键盘扩展 + Rust 静态库（C ABI），26 键键盘。P1 骨架已过模拟器验收；
+P2 拼音核心（全拼/简拼/整句/纠错/学习/退格/光标）已完成，host 测试 7/7、
+模拟器 UI 测试 6/6（含 P1 回归）全部通过。详见 `P2-REPORT.md`。
 
 ## 目录
 
 - `Qingjian/` — Xcode 工程（`xcodegen generate` 生成，不要手改 `.xcodeproj`）
-- `Qingjian/Qingjian/` — 容器 App（最小功能：数据说明、自检、调试输入框）
-- `Qingjian/Keyboard/` — 键盘扩展（26 键 + 候选条 + 地球仪键）
+- `Qingjian/Qingjian/` — 容器 App（最小功能：数据说明、自检、调试输入框、学习目录查看）
+- `Qingjian/Keyboard/` — 键盘扩展（26 键 + 候选条 + 光标键 + 地球仪键 + 长按删音节）
 - `Qingjian/Shared/` — App 与扩展共用的 Swift 封装 + C ABI 头文件
 - `Qingjian/QingjianUITests/` — UI 测试（模拟器验收）
 - `core/` — Rust FFI crate `qingjian-ios`（`crate-type = staticlib`）
+- `core/tests/p2_core.rs` — P2 host 测试（真数据，全拼/简拼/整句/纠错/学习/光标）
 - `data/` — A 档数据：`dict.qj`（15 MB）+ `lm-top8.qj`（8.1 MB）
 - `prebuilt/sim/` — 预编好的模拟器静态库（Xcode 链接用；有 cargo 时预构建脚本会重编）
 - `scripts/build-rust-sim.sh` — Xcode 预构建脚本
@@ -22,8 +24,17 @@ P2 才做拼音核心细节（全拼/简拼/整句/纠错/学习）。
 磁盘体积；打字时摸到的工作集要等 P3 在真机上测 `phys_footprint` 才知道。
 P1 为求跑通，数据直接打进扩展包内（`Keyboard` target 的 resources），
 不走 App Group；App Group 只在 entitlements 里声明，P2 再接共享数据。
-注意：`libqingjian_ios.a` 预链接 44 MB 是静态库归档体积（含全部 rlib 与符号），
+注意：`libqingjian_ios.a` 预链接 47.4 MB 是静态库归档体积（含全部 rlib 与符号），
 最终链接会做死码消除，实际进包的更小；扩展真实常驻仍以 P3 真机实测为准。
+
+## 瘦身评估（P2 结论：保留 bamboo-slip）
+
+渲染栈（bamboo-slip + cosmic-text + tiny-skia + ttf-parser + skrifa + swash
++ harfrust + read-fonts + usvg + kurbo + bamboo-slip-i18n）合计约 12.4MB，
+占静态库 26%。但 30MB 预算量的是常驻内存（phys_footprint），不是安装包大小：
+扩展里只有 `qj_font_self_test` 会调 bamboo-slip，扩展从不调它（只有容器 App
+的自检调），渲染栈代码页在扩展里永远不被触碰，不计入常驻内存。摘掉只能省
+安装包，对 30MB 预算零帮助，故保留。详见 `P2-REPORT.md`。
 
 ## 构建
 
@@ -41,15 +52,23 @@ xcodebuild -scheme Qingjian -destination 'platform=iOS Simulator,name=iPhone 18 
 ```
 
 `testKeyboardEndToEnd`：弹键盘 → 敲 nihao → 首选 `你好` → 点选上屏 →
-输入框内容为 `你好` → 地球仪切走。
+输入框内容为 `你好` → 地球仪切走。P2 新增：整句/简拼/纠错/光标/长按删音节/
+连续打字压力（`testP2*`）。
 
-## 已知限制（P1）
+## 已知限制（P2）
 
 - 只做竖屏；横屏不重排。
-- App Group 已声明（`group.com.predestina.qingjian`），但模拟器无签名构建
-  无法配给 provision，共享容器 P2 再验；P1 数据在扩展包内。
-- 真机弹出测试需要用户的 iPhone，本阶段不做。
-- 扩展里字体自检把 `bamboo-slip`（含 cosmic-text 渲染栈）也链进了扩展，
-  静态库偏大；P2 若不用 Rust 画候选条，可把该依赖从 FFI crate 摘掉。
+- App Group 已声明（`group.com.predestina.qingjian`），模拟器无签名构建
+  无法配给 provision：**已验证不可用**，学习目录退回各进程自己的
+  Application Support（App 与扩展各学各的，不共享）；真机签名构建上
+  是否共享需用户 iPhone 验证（P3）。
+- 真机弹出测试、30 分钟连续打字、常驻内存（phys_footprint）需要用户的 iPhone，P3 做。
+- **Release 构建链接失败（P1 遗留）**：`xcodebuild -configuration Release`
+  在 x86_64 切片链接失败（`_qj_select` 等符号找不到），因
+  `scripts/build-rust-sim.sh` 只给 `aarch64-apple-ios-sim` 编静态库，
+  Release 要编 arm64 + x86_64 双架构。修法：脚本再编 x86_64 后 `lipo` 合并，
+  或 Release 只留 arm64。发版前处理。
+- 纠错后拼音行显示小毛病：`nihoa` 纠回 你好 后拼音行显示 `ni'hoaao`
+  （候选本身是对的），引擎 `marked_text` 在纠错输入下的分段渲染问题，待修。
 - `set_optical_size` 仍为空操作（P0 变通，cosmic-text fork 已 404），
   接受无 opsz；上游恢复后按 `P0-WORKAROUND.md` 恢复。

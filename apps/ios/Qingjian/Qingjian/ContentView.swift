@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var text = ""
     @State private var selfTest = ""
     @State private var engineTest = ""
+    @State private var learnInfo = ""
 
     var body: some View {
         NavigationStack {
@@ -25,6 +26,13 @@ struct ContentView: View {
                         .accessibilityIdentifier("selfTestResult")
                     Text(engineTest)
                         .accessibilityIdentifier("engineResult")
+                }
+                Section("学习数据") {
+                    Button("查看学习目录") { showLearnInfo() }
+                        .accessibilityIdentifier("learnInfoButton")
+                    Text(learnInfo)
+                        .accessibilityIdentifier("learnInfoResult")
+                        .font(.footnote)
                 }
                 Section("启用键盘") {
                     Text("设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 青简；再回到这里点输入框，点地球仪键可切换回其他键盘。")
@@ -48,5 +56,12 @@ struct ContentView: View {
         let commit = e.select(0) ?? ""
         engineTest = "preedit=\(preedit) candidates=\(cands.joined(separator: ",")) commit=\(commit)"
         e.reset()
+    }
+
+    private func showLearnInfo() {
+        let e = QingjianEngine.shared
+        let group = e.appGroupAvailable ? "App Group 可用" : "App Group 不可用（模拟器无签名构建）"
+        let dir = e.learnDir ?? "（无，学习只在内存）"
+        learnInfo = "\(group)\n学习目录：\(dir)"
     }
 }

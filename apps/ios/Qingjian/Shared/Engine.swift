@@ -8,6 +8,11 @@ final class QingjianEngine {
     private var state: UnsafeMutableRawPointer?
     private(set) var ready = false
     private(set) var lastError = ""
+    /// 学习数据目录（`<dir>/user.tsv`）。App Group 共享容器优先，
+    /// 拿不到时退回本进程的 Application Support（两进程不共享，只在内存里各学各的）。
+    private(set) var learnDir: String?
+    /// App Group 容器是否可用（签名构建才有；模拟器无签名构建返回 nil）。
+    private(set) var appGroupAvailable = false
 
     init() {
         guard
@@ -17,7 +22,14 @@ final class QingjianEngine {
             lastError = "找不到数据文件 dict.qj / lm-top8.qj"
             return
         }
-        state = qj_create(dict, lm)
+        let learn = Self.resolveLearnDir()
+        learnDir = learn.dir
+        appGroupAvailable = learn.appGroup
+        if let dir = learn.dir {
+            state = qj_create_with_learn_dir(dict, lm, dir)
+        } else {
+            state = qj_create(dict, lm)
+        }
         ready = state != nil
         if !ready { lastError = "qj_create 失败" }
     }
@@ -38,6 +50,32 @@ final class QingjianEngine {
         return nil
     }
 
+    /// 学习目录：App Group 共享容器优先（`group.com.predestina.qingjian/learning`），
+    /// 拿不到（模拟器无签名构建）退回本进程 Application Support。
+    /// 目录建不出来返回 nil，引擎退回只在内存里学。
+    static func resolveLearnDir() -> (dir: String?, appGroup: Bool) {
+        let fm = FileManager.default
+        if let container = fm.containerURL(
+            forSecurityApplicationGroupIdentifier: "group.com.predestina.qingjian"
+        ) {
+            let dir = container.appendingPathComponent("learning", isDirectory: true)
+            if (try? fm.createDirectory(at: dir, withIntermediateDirectories: true)) != nil {
+                return (dir.path, true)
+            }
+            return (dir.path, true)
+        }
+        if let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            let dir = base
+                .appendingPathComponent("Qingjian", isDirectory: true)
+                .appendingPathComponent("learning", isDirectory: true)
+            if (try? fm.createDirectory(at: dir, withIntermediateDirectories: true)) != nil {
+                return (dir.path, false)
+            }
+            return (dir.path, false)
+        }
+        return (nil, false)
+    }
+
     var isComposing: Bool {
         guard let state else { return false }
         return qj_is_composing(state) != 0
@@ -46,6 +84,12 @@ final class QingjianEngine {
     var preedit: String {
         guard let state else { return "" }
         return readString { qj_preedit(state, $0, $1) }
+    }
+
+    /// 光标在拼音行里的字符下标（`preedit` 的字符位置）。
+    var cursor: Int {
+        guard let state else { return 0 }
+        return qj_cursor(state)
     }
 
     var candidates: [String] {
@@ -66,7 +110,25 @@ final class QingjianEngine {
         return qj_backspace(state) != 0
     }
 
-    /// 选候选。返回上屏文字（nil 表示没选中）。
+    /// 长按退格：删光标前一整个音节。返回 true 表示引擎吃掉了。
+    func deleteSyllable() -> Bool {
+        guard let state else { return false }
+        return qj_delete_syllable(state) != 0
+    }
+
+    /// 光标左移。返回 true 表示移了。
+    func cursorLeft() -> Bool {
+        guard let state else { return false }
+        return qj_cursor_left(state) != 0
+    }
+
+    /// 光标右移。返回 true 表示移了。
+    func cursorRight() -> Bool {
+        guard let state else { return false }
+        return qj_cursor_right(state) != 0
+    }
+
+    /// 选候选。返回上屏文字（nil 表示没选中；"" 表示前缀词先 hold 住，未立即上屏）。
     func select(_ index: Int) -> String? {
         guard let state else { return nil }
         guard qj_select(state, index) != 0 else { return nil }
@@ -85,6 +147,12 @@ final class QingjianEngine {
         guard let state else { return nil }
         guard qj_commit_raw(state) != 0 else { return nil }
         return lastCommit
+    }
+
+    /// 把学习数据落盘（只在脏时写，原子写入，失败不报错）。
+    func flush() {
+        guard let state else { return }
+        qj_flush(state)
     }
 
     func reset() {

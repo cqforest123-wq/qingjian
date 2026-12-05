@@ -8,9 +8,15 @@
 
 const char *qj_version(void);
 void *qj_create(const char *dict_path, const char *lm_path);
+void *qj_create_with_learn_dir(const char *dict_path, const char *lm_path, const char *learn_dir);
 void qj_destroy(void *state);
+void qj_flush(void *state);
 uint8_t qj_push(void *state, uint32_t ch);
 uint8_t qj_backspace(void *state);
+uint8_t qj_delete_syllable(void *state);
+uint8_t qj_cursor_left(void *state);
+uint8_t qj_cursor_right(void *state);
+size_t qj_cursor(void *state);
 uint8_t qj_select(void *state, size_t index);
 uint8_t qj_space(void *state);
 uint8_t qj_commit_raw(void *state);

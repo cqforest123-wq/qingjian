@@ -25,6 +25,19 @@ final class QingjianUITests: XCTestCase {
         waitForExpectations(timeout: 10)
     }
 
+    /// P2：容器 App 里看学习目录（App Group 是否可用、目录落到哪）。
+    /// 模拟器无签名构建预期 App Group 不可用、退回本进程 Application Support。
+    func testLearnDirInfoInApp() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["learnInfoButton"].tap()
+        let info = app.staticTexts["learnInfoResult"]
+        XCTAssertTrue(info.waitForExistence(timeout: 10), "learnInfoResult 没出现")
+        let label = info.label
+        XCTAssertTrue(label.contains("学习目录："), "应显示学习目录：\(label)")
+        XCTAssertTrue(label.contains("learning"), "学习目录应以 learning 结尾：\(label)")
+    }
+
     func testKeyboardEndToEnd() throws {
         let app = XCUIApplication()
         app.launch()
@@ -49,8 +62,143 @@ final class QingjianUITests: XCTestCase {
             || app.buttons["key_n"].waitForExistence(timeout: 5)
         XCTAssertTrue(kbAppeared, "键盘没弹出来")
 
-        // 如果当前不是青简键盘，用地球仪切到它（最多 6 次）。
-        // 注意：青简是扩展进程的 UI，app.keyboards 查不到它，键都在 App 级查。
+        switchToQingjian(app: app)
+
+        for ch in ["n", "i", "h", "a", "o"] {
+            app.buttons["key_\(ch)"].tap()
+        }
+        let cand0 = app.buttons["candidate_0"]
+        XCTAssertTrue(cand0.waitForExistence(timeout: 5), "敲 nihao 后没出候选")
+        XCTAssertEqual(cand0.label, "你好", "首选应为 你好")
+        cand0.tap()
+        XCTAssertEqual(field.value as? String, "你好", "点选候选后应上屏 你好")
+
+        // 地球仪切走：青简的键消失
+        app.buttons["key_globe"].tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["key_n"].exists, "切走后青简的键应消失")
+    }
+
+    /// P2：整句 + 简拼 + 纠错 + 光标 caret，都在真键盘上走一遍。
+    func testP2SentenceJianpinCorrection() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        // 整句：woxiangqubeijing → 首选 我想去北京
+        typeKeys(app, "woxiangqubeijing")
+        let cand0 = app.buttons["candidate_0"]
+        XCTAssertTrue(cand0.waitForExistence(timeout: 5), "整句输入后没出候选")
+        XCTAssertEqual(cand0.label, "我想去北京", "整句首选应为 我想去北京")
+        cand0.tap()
+        XCTAssertEqual(field.value as? String, "我想去北京", "整句应上屏 我想去北京")
+
+        // 简拼：wm → 首选 我们
+        typeKeys(app, "wm")
+        XCTAssertTrue(cand0.waitForExistence(timeout: 5), "简拼输入后没出候选")
+        XCTAssertEqual(cand0.label, "我们", "简拼 wm 首选应为 我们")
+        cand0.tap()
+        XCTAssertEqual(field.value as? String, "我想去北京我们", "简拼应上屏 我们")
+
+        // 纠错：nihoa（换位）→ 首选 你好
+        typeKeys(app, "nihoa")
+        XCTAssertTrue(cand0.waitForExistence(timeout: 5), "纠错输入后没出候选")
+        XCTAssertEqual(cand0.label, "你好", "纠错 nihoa 首选应为 你好")
+        cand0.tap()
+        XCTAssertEqual(field.value as? String, "我想去北京我们你好", "纠错应上屏 你好")
+
+        // 光标：敲 nihao，光标键左移，拼音行出现可见 caret `|`。
+        typeKeys(app, "nihao")
+        let preedit = app.staticTexts["preeditLabel"]
+        XCTAssertTrue(preedit.waitForExistence(timeout: 5), "拼音行没出现")
+        XCTAssertFalse(preedit.label.contains("|"), "光标在末尾时不应有 caret")
+        app.buttons["cursorLeft"].tap()
+        XCTAssertTrue(preedit.label.contains("|"), "光标左移后拼音行应有 caret：\(preedit.label)")
+        app.buttons["cursorRight"].tap()
+        XCTAssertFalse(preedit.label.contains("|"), "光标回到末尾后 caret 应消失")
+        // 清掉这组拼音（退格 5 次）再继续
+        for _ in 0..<5 { app.buttons["backspace"].tap() }
+        XCTAssertEqual(field.value as? String, "我想去北京我们你好", "清掉拼音后场内容不应变")
+    }
+
+    /// P2：长按退格删一整个音节（0.6 秒，刚够触发长按、不触发重复）。
+    func testP2LongPressBackspace() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        typeKeys(app, "nihao")
+        let preedit = app.staticTexts["preeditLabel"]
+        XCTAssertTrue(preedit.waitForExistence(timeout: 5), "拼音行没出现")
+        XCTAssertEqual(preedit.label, "ni'hao", "敲 nihao 后拼音行应为 ni'hao")
+        app.buttons["backspace"].press(forDuration: 0.6)
+        XCTAssertEqual(preedit.label, "ni", "长按退格应删掉 hao 音节，剩 ni")
+        // 再敲 hao 补回，点首选上屏
+        typeKeys(app, "hao")
+        let cand0 = app.buttons["candidate_0"]
+        XCTAssertEqual(cand0.label, "你好", "补回 hao 后首选应为 你好")
+        cand0.tap()
+        XCTAssertEqual(field.value as? String, "你好", "应上屏 你好")
+    }
+
+    /// P2：连续打字压力（30 分钟的模拟器代用：10 轮整句 + 简拼，验键盘不崩、不切回系统键盘）。
+    func testP2StressTyping() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        let start = Date()
+        var expected = ""
+        for round in 0..<10 {
+            typeKeys(app, "woxiangqubeijing")
+            app.buttons["candidate_0"].tap()
+            expected += "我想去北京"
+            typeKeys(app, "nihao")
+            app.buttons["candidate_0"].tap()
+            expected += "你好"
+            XCTAssertTrue(app.buttons["key_n"].exists, "第 \(round) 轮后青简键盘应还在")
+        }
+        let elapsed = Date().timeIntervalSince(start)
+        XCTAssertEqual(field.value as? String, expected, "10 轮后场内容应完整")
+        XCTAssertTrue(app.buttons["key_n"].exists, "打完后青简键盘应还在（未 jetsam 切回）")
+        // 用时写进失败信息里便于复核（断言本身只要求 < 5 分钟）。
+        XCTAssertLessThan(elapsed, 300, "10 轮打字用时 \(elapsed) 秒")
+    }
+
+    // MARK: - 辅助
+
+    /// 切到青简键盘（最多 6 次）。注意：青简是扩展进程的 UI，app.keyboards 查不到它，键都在 App 级查。
+    private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {
             if app.buttons["key_n"].exists { progress += "round\(i):已是青简;"; break }
@@ -76,44 +224,30 @@ final class QingjianUITests: XCTestCase {
                     app.buttons["Next keyboard"].tap()
                     progress += "longpress-no-list;"
                 }
-            } else if keyboards.keys["下一个键盘"].exists {
-                keyboards.keys["下一个键盘"].tap()
-            } else if keyboards.keys["Next keyboard"].exists {
-                keyboards.keys["Next keyboard"].tap()
-            } else if keyboards.buttons["Next keyboard"].exists {
-                keyboards.buttons["Next keyboard"].tap()
-            } else if keyboards.buttons["下一个键盘"].exists {
-                keyboards.buttons["下一个键盘"].tap()
+            } else if app.keyboards.keys["下一个键盘"].exists {
+                app.keyboards.keys["下一个键盘"].tap()
+            } else if app.keyboards.keys["Next keyboard"].exists {
+                app.keyboards.keys["Next keyboard"].tap()
+            } else if app.keyboards.buttons["Next keyboard"].exists {
+                app.keyboards.buttons["Next keyboard"].tap()
+            } else if app.keyboards.buttons["下一个键盘"].exists {
+                app.keyboards.buttons["下一个键盘"].tap()
             } else {
                 // iOS 27 系统键盘的地球仪键没有可用标识，按左下角坐标点
-                keyboards.element.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.9)).tap()
+                app.keyboards.element.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.9)).tap()
                 progress += "coord-globe;"
             }
             sleep(1)
         }
         XCTAssertTrue(app.buttons["key_n"].exists, "切了 6 次还没到青简键盘 progress=" + progress)
-
-        for ch in ["n", "i", "h", "a", "o"] {
-            app.buttons["key_\(ch)"].tap()
-        }
-        let cand0 = app.buttons["candidate_0"]
-        XCTAssertTrue(cand0.waitForExistence(timeout: 5), "敲 nihao 后没出候选")
-        XCTAssertEqual(cand0.label, "你好", "首选应为 你好")
-        cand0.tap()
-        XCTAssertEqual(field.value as? String, "你好", "点选候选后应上屏 你好")
-
-        // 地球仪切走：青简的键消失
-        app.buttons["key_globe"].tap()
-        sleep(1)
-        XCTAssertFalse(app.buttons["key_n"].exists, "切走后青简的键应消失")
     }
 
-
-
-
-
-
-
+    /// 在青简键盘上按一串字母键。
+    private func typeKeys(_ app: XCUIApplication, _ keys: String) {
+        for ch in keys {
+            app.buttons["key_\(ch)"].tap()
+        }
+    }
 
     /// 设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 青简。返回走到了哪一步。
     private func enableKeyboardInSettings() -> String {
