@@ -840,7 +840,8 @@ dependencies = [
 [[package]]
 name = "cosmic-text"
 version = "0.19.0"
-source = "git+https://github.com/qingjian-team/cosmic-text?rev=9cf0d65a5e4db381e34907103326673386096be3#9cf0d65a5e4db381e34907103326673386096be3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be17b688510d934ce13f48a2beba700e11583e281e0fda99c22bb256a14eda73"
 dependencies = [
  "bitflags 2.13.1",
  "fontdb",
@@ -4114,6 +4115,16 @@ dependencies = [
  "qingjian-format",
  "thiserror 2.0.21",
  "tracing",
+ "zerocopy",
+]
+
+[[package]]
+name = "qingjian-lm-trim"
+version = "0.1.1"
+dependencies = [
+ "qingjian-core",
+ "qingjian-format",
+ "qingjian-lm",
  "zerocopy",
 ]
 

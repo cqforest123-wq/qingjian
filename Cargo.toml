@@ -18,7 +18,7 @@ members = [
     "crates/qingjian-clipboard",
     "crates/qingjian-clipboard-sync",
     "crates/qingjian-code",
-    "apps/linux/server", "apps/linux/ibus", "apps/android/core", "apps/cli", "apps/settings", "apps/clipboard", "apps/macos", "apps/windows/server", "apps/windows/tsf", "apps/windows/settings", "tools/dict-convert", "tools/gloss-gen", "tools/release-sign",
+    "apps/linux/server", "apps/linux/ibus", "apps/android/core", "apps/cli", "apps/settings", "apps/clipboard", "apps/macos", "apps/windows/server", "apps/windows/tsf", "apps/windows/settings", "tools/dict-convert", "tools/gloss-gen", "tools/release-sign", "tools/lm-trim",
 ]
 
 [workspace.package]
@@ -129,5 +129,5 @@ windows-registry = "0.6.1"
 
 # cosmic-text 加了 opsz 光学字号支持（FontSystem::set_optical_size），补丁在 qingjian-team 的 fork，分支 qingjian-opsz 基于 0.19.0；
 # 上游收了就删掉这段回 crates.io。见 docs/design/rendering.md
-[patch.crates-io]
-cosmic-text = { git = "https://github.com/qingjian-team/cosmic-text", rev = "9cf0d65a5e4db381e34907103326673386096be3" }
+# [patch.crates-io]  # P0变通：fork 已404，暂注释
+# cosmic-text = { git = "https://github.com/qingjian-team/cosmic-text"  # P0变通：fork 已404, rev = "9cf0d65a5e4db381e34907103326673386096be3" }

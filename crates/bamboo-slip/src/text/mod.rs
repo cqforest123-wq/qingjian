@@ -146,7 +146,7 @@ impl TextPainter {
     /// 光学字号（点）：SF 这类带 `opsz` 轴的字体在小字号用文本视觉尺寸，CoreText 对系统字体自动做，这里要显式给。
     /// 现在是整个画笔一个值（cosmic-text 的字体实例缓存没按它分键），界面里的小字号都在 20 pt 以下，落到同一档。
     pub fn set_optical_size(&mut self, points: Option<f32>) {
-        self.font_system.set_optical_size(points);
+        let _ = points; // P0变通：stock cosmic-text 0.19.0 无此方法（fork 已404），暂为空操作
         self.measured.clear();
     }
 
