@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var selfTest = ""
     @State private var engineTest = ""
     @State private var learnInfo = ""
+    @State private var glossEnabled = QingjianEngine.glossEnabledPref
 
     var body: some View {
         NavigationStack {
@@ -34,6 +35,16 @@ struct ContentView: View {
                         .accessibilityIdentifier("learnInfoResult")
                         .font(.footnote)
                 }
+                Section("译词") {
+                    Toggle("候选旁显示英文译词", isOn: $glossEnabled)
+                        .accessibilityIdentifier("glossToggle")
+                        .onChange(of: glossEnabled) { _, on in
+                            QingjianEngine.glossEnabledPref = on
+                            QingjianEngine.shared.applyGlossPref()
+                        }
+                    Text("打拼音时候选下显示英文释义，点英文可直接上屏英文单词。")
+                        .font(.footnote)
+                }
                 Section("启用键盘") {
                     Text("设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 青简；再回到这里点输入框，点地球仪键可切换回其他键盘。")
                         .font(.footnote)
@@ -53,8 +64,9 @@ struct ContentView: View {
         for ch in "nihao" { _ = e.push(ch) }
         let preedit = e.preedit
         let cands = e.candidates
+        let gloss = e.candidateGlosses.first ?? ""
         let commit = e.select(0) ?? ""
-        engineTest = "preedit=\(preedit) candidates=\(cands.joined(separator: ",")) commit=\(commit)"
+        engineTest = "preedit=\(preedit) candidates=\(cands.joined(separator: ",")) gloss=\(gloss) commit=\(commit)"
         e.reset()
     }
 

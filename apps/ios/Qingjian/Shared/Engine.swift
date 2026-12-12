@@ -13,6 +13,21 @@ final class QingjianEngine {
     private(set) var learnDir: String?
     /// App Group 容器是否可用（签名构建才有；模拟器无签名构建返回 nil）。
     private(set) var appGroupAvailable = false
+    /// 英文译词表是否装上（glossary-en.qj，mmap）。
+    private(set) var glossLoaded = false
+
+    /// 译词开关（默认开）。存 App Group 共享 defaults，主 App 改、键盘读；
+    /// App Group 不可用时退回本进程 standard（两进程不共享）。
+    static var glossDefaults: UserDefaults {
+        UserDefaults(suiteName: "group.com.predestina.qingjian") ?? .standard
+    }
+    static var glossEnabledPref: Bool {
+        get {
+            let d = glossDefaults
+            return d.object(forKey: "glossEnabled") == nil ? true : d.bool(forKey: "glossEnabled")
+        }
+        set { glossDefaults.set(newValue, forKey: "glossEnabled") }
+    }
 
     init() {
         guard
@@ -32,6 +47,16 @@ final class QingjianEngine {
         }
         ready = state != nil
         if !ready { lastError = "qj_create 失败" }
+        if let state, let gloss = Self.dataPath(name: "glossary-en") {
+            glossLoaded = qj_load_glossary(state, gloss) != 0
+        }
+        applyGlossPref()
+    }
+
+    /// 把译词开关偏好同步进引擎（键盘每次出现时调，主 App 改完即时生效）。
+    func applyGlossPref() {
+        guard let state else { return }
+        qj_set_gloss_enabled(state, Self.glossEnabledPref ? 1 : 0)
     }
 
     deinit {
@@ -96,6 +121,20 @@ final class QingjianEngine {
         guard let state else { return [] }
         let n = qj_candidate_count(state)
         return (0..<n).map { i in readString { qj_candidate(state, i, $0, $1) } }
+    }
+
+    /// 每个候选的英文译词（与 candidates 等长；没译词为空串）。
+    var candidateGlosses: [String] {
+        guard let state else { return [] }
+        let n = qj_candidate_count(state)
+        return (0..<n).map { i in readString { qj_candidate_gloss(state, i, $0, $1) } }
+    }
+
+    /// 点译词上屏英文。返回上屏文字（nil 表示该候选没译词，组合不动）。
+    func selectGloss(_ index: Int) -> String? {
+        guard let state else { return nil }
+        guard qj_select_gloss(state, index) != 0 else { return nil }
+        return lastCommit
     }
 
     @discardableResult

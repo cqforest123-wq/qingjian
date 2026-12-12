@@ -1,11 +1,23 @@
 import UIKit
 
+/// 青简键盘：拼音组句 + 候选译词（显示英文、点译词上屏英文），
+/// 中/英切换、123 数字页、符号页、Shift 大写。
+/// 中文模式点 Shift 切英文大写（搜狗式）；英文模式 Shift 单击下一字母大写、双击锁定。
 final class KeyboardViewController: UIInputViewController {
+    private enum Mode { case chinese, english, numbers, symbols }
+    private enum Shift { case off, on, caps }
+
     private let engine = QingjianEngine.shared
     private let rowHeight: CGFloat = 48
+    private var mode: Mode = .chinese
+    private var modeBeforeNumbers: Mode = .chinese
+    private var shift: Shift = .off
+    private var lastShiftTap: Date?
+
+    private var rootStack: UIStackView!
     private var candidateButtons: [UIButton] = []
+    private var glossButtons: [UIButton] = []
     private var preeditLabel: UILabel!
-    private var backspaceButton: UIButton!
     private var backspaceTimer: Timer?
     private var didLongPressBackspace = false
 
@@ -15,13 +27,19 @@ final class KeyboardViewController: UIInputViewController {
         updateUI()
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // 主 App 里改的译词开关，键盘出现时同步。
+        engine.applyGlossPref()
+        updateUI()
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        // 键盘收起时把学习数据落盘。
         engine.flush()
     }
 
-    // MARK: - UI
+    // MARK: - UI 骨架
 
     private func buildUI() {
         view.backgroundColor = .systemGray5
@@ -36,12 +54,38 @@ final class KeyboardViewController: UIInputViewController {
             stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 2),
             stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -2),
         ])
-        stack.addArrangedSubview(makeCandidateBar())
-        stack.addArrangedSubview(makeRow(["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]))
-        stack.addArrangedSubview(makeRow(["a", "s", "d", "f", "g", "h", "j", "k", "l"]))
-        stack.addArrangedSubview(makeRow(["z", "x", "c", "v", "b", "n", "m", "⌫"], special: true))
-        stack.addArrangedSubview(makeBottomRow())
+        rootStack = stack
+        rebuildRows()
     }
+
+    private func rebuildRows() {
+        for v in rootStack.arrangedSubviews {
+            rootStack.removeArrangedSubview(v)
+            v.removeFromSuperview()
+        }
+        candidateButtons = []
+        glossButtons = []
+        rootStack.addArrangedSubview(makeCandidateBar())
+        switch mode {
+        case .chinese, .english:
+            let upper = mode == .english && shift != .off
+            rootStack.addArrangedSubview(makeLetterRow("qwertyuiop", upper: upper))
+            rootStack.addArrangedSubview(makeLetterRow("asdfghjkl", upper: upper))
+            rootStack.addArrangedSubview(makeThirdLetterRow(upper: upper))
+        case .numbers:
+            rootStack.addArrangedSubview(makeDirectRow(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]))
+            rootStack.addArrangedSubview(makeDirectRow(["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""]))
+            rootStack.addArrangedSubview(makeSymbolThirdRow(pageKey: "#+=", puncts: [".", ",", "?", "!", "'"]))
+        case .symbols:
+            rootStack.addArrangedSubview(makeDirectRow(["[", "]", "{", "}", "#", "%", "^", "*", "+", "="]))
+            rootStack.addArrangedSubview(makeDirectRow(["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"]))
+            rootStack.addArrangedSubview(makeSymbolThirdRow(pageKey: "123", puncts: [".", ",", "?", "!", "…"]))
+        }
+        rootStack.addArrangedSubview(makeBottomRow())
+        updateUI()
+    }
+
+    // MARK: - 候选栏（候选 + 译词）
 
     private func makeCandidateBar() -> UIView {
         let bar = UIStackView()
@@ -49,86 +93,188 @@ final class KeyboardViewController: UIInputViewController {
         bar.spacing = 2
         bar.distribution = .fill
         bar.alignment = .fill
+        bar.heightAnchor.constraint(equalToConstant: 52).isActive = true
 
-        let left = UIButton(type: .system)
-        left.setTitle("‹", for: .normal)
-        left.titleLabel?.font = .systemFont(ofSize: 20, weight: .bold)
-        left.backgroundColor = .systemGray4
-        left.layer.cornerRadius = 6
-        left.widthAnchor.constraint(equalToConstant: 30).isActive = true
-        left.accessibilityIdentifier = "cursorLeft"
-        left.addAction(UIAction { [weak self] _ in
+        bar.addArrangedSubview(makeCursorButton(title: "‹", id: "cursorLeft") { [weak self] in
             if self?.engine.cursorLeft() == true { self?.updateUI() }
-        }, for: .touchUpInside)
-        bar.addArrangedSubview(left)
+        })
 
         let preedit = UILabel()
         preedit.textAlignment = .center
-        preedit.font = .systemFont(ofSize: 15)
+        preedit.font = .systemFont(ofSize: 14)
         preedit.textColor = .label
+        preedit.adjustsFontSizeToFitWidth = true
+        preedit.minimumScaleFactor = 0.6
         preedit.accessibilityIdentifier = "preeditLabel"
-        preedit.widthAnchor.constraint(equalToConstant: 78).isActive = true
+        preedit.widthAnchor.constraint(equalToConstant: 62).isActive = true
         preeditLabel = preedit
         bar.addArrangedSubview(preedit)
 
-        let right = UIButton(type: .system)
-        right.setTitle("›", for: .normal)
-        right.titleLabel?.font = .systemFont(ofSize: 20, weight: .bold)
-        right.backgroundColor = .systemGray4
-        right.layer.cornerRadius = 6
-        right.widthAnchor.constraint(equalToConstant: 30).isActive = true
-        right.accessibilityIdentifier = "cursorRight"
-        right.addAction(UIAction { [weak self] _ in
+        bar.addArrangedSubview(makeCursorButton(title: "›", id: "cursorRight") { [weak self] in
             if self?.engine.cursorRight() == true { self?.updateUI() }
-        }, for: .touchUpInside)
-        bar.addArrangedSubview(right)
+        })
 
+        let cells = UIStackView()
+        cells.axis = .horizontal
+        cells.spacing = 2
+        cells.distribution = .fillEqually
         for i in 0..<6 {
-            let b = UIButton(type: .system)
-            b.titleLabel?.font = .systemFont(ofSize: 16)
-            b.setTitleColor(.label, for: .normal)
-            b.backgroundColor = .systemGray4
-            b.layer.cornerRadius = 6
-            b.accessibilityIdentifier = "candidate_\(i)"
-            b.addAction(UIAction { [weak self] _ in self?.tapCandidate(i) }, for: .touchUpInside)
-            candidateButtons.append(b)
-            bar.addArrangedSubview(b)
+            cells.addArrangedSubview(makeCandidateCell(i))
         }
+        bar.addArrangedSubview(cells)
         return bar
     }
 
-    private func makeRow(_ keys: [String], special: Bool = false) -> UIStackView {
+    private func makeCursorButton(title: String, id: String, action: @escaping () -> Void) -> UIButton {
+        let b = UIButton(type: .system)
+        b.setTitle(title, for: .normal)
+        b.titleLabel?.font = .systemFont(ofSize: 20, weight: .bold)
+        b.backgroundColor = .systemGray4
+        b.layer.cornerRadius = 6
+        b.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        b.accessibilityIdentifier = id
+        b.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return b
+    }
+
+    /// 一个候选格：上半候选字（点上屏中文），下半英文译词（点上屏英文）。
+    private func makeCandidateCell(_ i: Int) -> UIView {
+        let cell = UIView()
+        cell.backgroundColor = .systemGray4
+        cell.layer.cornerRadius = 6
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cell.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: cell.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: cell.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: cell.bottomAnchor),
+        ])
+
+        let cand = UIButton(type: .system)
+        cand.titleLabel?.font = .systemFont(ofSize: 16)
+        cand.titleLabel?.adjustsFontSizeToFitWidth = true
+        cand.titleLabel?.minimumScaleFactor = 0.6
+        cand.setTitleColor(.label, for: .normal)
+        cand.accessibilityIdentifier = "candidate_\(i)"
+        cand.addAction(UIAction { [weak self] _ in self?.tapCandidate(i) }, for: .touchUpInside)
+        candidateButtons.append(cand)
+        stack.addArrangedSubview(cand)
+
+        let gloss = UIButton(type: .system)
+        gloss.titleLabel?.font = .systemFont(ofSize: 10)
+        gloss.titleLabel?.adjustsFontSizeToFitWidth = true
+        gloss.titleLabel?.minimumScaleFactor = 0.55
+        gloss.titleLabel?.lineBreakMode = .byTruncatingTail
+        gloss.setTitleColor(.secondaryLabel, for: .normal)
+        gloss.accessibilityIdentifier = "gloss_\(i)"
+        gloss.heightAnchor.constraint(equalToConstant: 17).isActive = true
+        gloss.addAction(UIAction { [weak self] _ in self?.tapGloss(i) }, for: .touchUpInside)
+        glossButtons.append(gloss)
+        stack.addArrangedSubview(gloss)
+        return cell
+    }
+
+    // MARK: - 键行
+
+    private func makeLetterRow(_ letters: String, upper: Bool) -> UIStackView {
+        let row = makeRowStack()
+        for ch in letters {
+            let title = upper ? String(ch).uppercased() : String(ch)
+            row.addArrangedSubview(makeKeyButton(title: title, id: "key_\(ch)") { [weak self] in
+                self?.tapLetter(ch)
+            })
+        }
+        return row
+    }
+
+    private func makeThirdLetterRow(upper: Bool) -> UIStackView {
+        let row = makeRowStack()
+        let shiftBtn = makeKeyButton(title: shift == .caps ? "⇪" : "⇧", id: "key_shift") { [weak self] in
+            self?.tapShift()
+        }
+        shiftBtn.backgroundColor = (mode == .english && shift != .off) ? .systemGray2 : .systemGray4
+        row.addArrangedSubview(shiftBtn)
+        for ch in "zxcvbnm" {
+            let title = upper ? String(ch).uppercased() : String(ch)
+            row.addArrangedSubview(makeKeyButton(title: title, id: "key_\(ch)") { [weak self] in
+                self?.tapLetter(ch)
+            })
+        }
+        row.addArrangedSubview(makeBackspaceButton())
+        return row
+    }
+
+    private func makeDirectRow(_ keys: [String]) -> UIStackView {
+        let row = makeRowStack()
+        for k in keys {
+            row.addArrangedSubview(makeKeyButton(title: k, id: Self.directKeyId(k)) { [weak self] in
+                self?.textDocumentProxy.insertText(k)
+            })
+        }
+        return row
+    }
+
+    private func makeSymbolThirdRow(pageKey: String, puncts: [String]) -> UIStackView {
+        let row = makeRowStack()
+        let page = makeKeyButton(title: pageKey, id: "key_symbol_page") { [weak self] in
+            guard let self else { return }
+            self.mode = self.mode == .numbers ? .symbols : .numbers
+            self.rebuildRows()
+        }
+        page.backgroundColor = .systemGray4
+        row.addArrangedSubview(page)
+        for k in puncts {
+            row.addArrangedSubview(makeKeyButton(title: k, id: Self.directKeyId(k)) { [weak self] in
+                self?.textDocumentProxy.insertText(k)
+            })
+        }
+        row.addArrangedSubview(makeBackspaceButton())
+        return row
+    }
+
+    private static func directKeyId(_ k: String) -> String {
+        if k.count == 1, let ch = k.first, ch.isLetter || ch.isNumber {
+            return "key_\(k)"
+        }
+        let hex = k.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: "_")
+        return "key_punct_\(hex)"
+    }
+
+    private func makeRowStack() -> UIStackView {
         let row = UIStackView()
         row.axis = .horizontal
         row.spacing = 2
         row.distribution = .fillEqually
-        if special {
-            let last = keys.last!
-            for k in keys.dropLast() { row.addArrangedSubview(makeKeyButton(k)) }
-            backspaceButton = makeKeyButton(last)
-            backspaceButton.accessibilityIdentifier = "backspace"
-            // 长按退格删一整个音节（重复触发）。
-            let lp = UILongPressGestureRecognizer(
-                target: self, action: #selector(backspaceLongPress(_:)))
-            lp.minimumPressDuration = 0.5
-            backspaceButton.addGestureRecognizer(lp)
-            row.addArrangedSubview(backspaceButton)
-        } else {
-            for k in keys { row.addArrangedSubview(makeKeyButton(k)) }
-        }
         row.heightAnchor.constraint(equalToConstant: rowHeight).isActive = true
         return row
     }
 
-    private func makeKeyButton(_ title: String) -> UIButton {
+    private func makeKeyButton(title: String, id: String, action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system)
         b.setTitle(title, for: .normal)
         b.titleLabel?.font = .systemFont(ofSize: 20)
+        b.titleLabel?.adjustsFontSizeToFitWidth = true
+        b.titleLabel?.minimumScaleFactor = 0.6
         b.setTitleColor(.label, for: .normal)
         b.backgroundColor = .white
         b.layer.cornerRadius = 6
-        b.accessibilityIdentifier = "key_\(title)"
-        b.addAction(UIAction { [weak self] _ in self?.tapKey(title) }, for: .touchUpInside)
+        b.accessibilityIdentifier = id
+        b.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return b
+    }
+
+    private func makeBackspaceButton() -> UIButton {
+        let b = makeKeyButton(title: "⌫", id: "backspace") { [weak self] in
+            self?.tapBackspace()
+        }
+        b.backgroundColor = .systemGray4
+        let lp = UILongPressGestureRecognizer(target: self, action: #selector(backspaceLongPress(_:)))
+        lp.minimumPressDuration = 0.5
+        b.addGestureRecognizer(lp)
         return b
     }
 
@@ -136,40 +282,105 @@ final class KeyboardViewController: UIInputViewController {
         let row = UIStackView()
         row.axis = .horizontal
         row.spacing = 2
-        row.distribution = .fillEqually
+        row.distribution = .fill
         row.heightAnchor.constraint(equalToConstant: rowHeight).isActive = true
 
-        let globe = UIButton(type: .system)
-        globe.setTitle("🌐", for: .normal)
-        globe.titleLabel?.font = .systemFont(ofSize: 20)
-        globe.backgroundColor = .systemGray4
-        globe.layer.cornerRadius = 6
-        globe.accessibilityIdentifier = "key_globe"
-        globe.addAction(UIAction { [weak self] _ in
+        let globe = makeKeyButton(title: "🌐", id: "key_globe") { [weak self] in
             self?.advanceToNextInputMode()
-        }, for: .touchUpInside)
+        }
+        globe.backgroundColor = .systemGray4
+        globe.widthAnchor.constraint(equalToConstant: 46).isActive = true
         row.addArrangedSubview(globe)
 
-        let space = UIButton(type: .system)
-        space.setTitle("空格", for: .normal)
+        if mode == .chinese || mode == .english {
+            let num = makeKeyButton(title: "123", id: "key_123") { [weak self] in
+                self?.switchMode(.numbers)
+            }
+            num.titleLabel?.font = .systemFont(ofSize: 16)
+            num.backgroundColor = .systemGray4
+            num.widthAnchor.constraint(equalToConstant: 46).isActive = true
+            row.addArrangedSubview(num)
+
+            let modeBtn = makeKeyButton(title: mode == .chinese ? "英" : "中", id: "key_mode") { [weak self] in
+                guard let self else { return }
+                self.switchMode(self.mode == .chinese ? .english : .chinese)
+            }
+            modeBtn.titleLabel?.font = .systemFont(ofSize: 16)
+            modeBtn.backgroundColor = .systemGray4
+            modeBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
+            row.addArrangedSubview(modeBtn)
+        } else {
+            let back = makeKeyButton(
+                title: modeBeforeNumbers == .chinese ? "拼音" : "ABC", id: "key_mode"
+            ) { [weak self] in
+                guard let self else { return }
+                self.switchMode(self.modeBeforeNumbers)
+            }
+            back.titleLabel?.font = .systemFont(ofSize: 16)
+            back.backgroundColor = .systemGray4
+            back.widthAnchor.constraint(equalToConstant: 62).isActive = true
+            row.addArrangedSubview(back)
+        }
+
+        let space = makeKeyButton(title: "空格", id: "key_space") { [weak self] in
+            self?.tapSpace()
+        }
         space.titleLabel?.font = .systemFont(ofSize: 16)
-        space.setTitleColor(.label, for: .normal)
-        space.backgroundColor = .white
-        space.layer.cornerRadius = 6
-        space.accessibilityIdentifier = "key_space"
-        space.addAction(UIAction { [weak self] _ in self?.tapSpace() }, for: .touchUpInside)
         row.addArrangedSubview(space)
 
-        let ret = UIButton(type: .system)
-        ret.setTitle("换行", for: .normal)
+        let ret = makeKeyButton(title: "换行", id: "key_return") { [weak self] in
+            self?.tapReturn()
+        }
         ret.titleLabel?.font = .systemFont(ofSize: 16)
-        ret.setTitleColor(.label, for: .normal)
         ret.backgroundColor = .systemGray4
-        ret.layer.cornerRadius = 6
-        ret.accessibilityIdentifier = "key_return"
-        ret.addAction(UIAction { [weak self] _ in self?.tapReturn() }, for: .touchUpInside)
+        ret.widthAnchor.constraint(equalToConstant: 72).isActive = true
         row.addArrangedSubview(ret)
         return row
+    }
+
+    // MARK: - 模式切换
+
+    /// 切模式前把正在组的拼音先上屏（首选），不丢字。
+    private func commitCompositionIfNeeded() {
+        guard engine.isComposing else { return }
+        if let committed = engine.space(), !committed.isEmpty {
+            textDocumentProxy.insertText(committed)
+            engine.flush()
+        } else if let raw = engine.commitRaw(), !raw.isEmpty {
+            textDocumentProxy.insertText(raw)
+        }
+        engine.reset()
+    }
+
+    private func switchMode(_ newMode: Mode) {
+        if newMode == .numbers || newMode == .symbols {
+            if mode == .chinese || mode == .english { modeBeforeNumbers = mode }
+        }
+        if mode == .chinese && newMode != .chinese {
+            commitCompositionIfNeeded()
+        }
+        mode = newMode
+        if newMode == .chinese { shift = .off }
+        rebuildRows()
+    }
+
+    private func tapShift() {
+        if mode == .chinese {
+            // 中文模式 Shift：切英文并大写（搜狗式）。
+            commitCompositionIfNeeded()
+            mode = .english
+            shift = .on
+            rebuildRows()
+            return
+        }
+        let now = Date()
+        if let last = lastShiftTap, now.timeIntervalSince(last) < 0.35 {
+            shift = .caps
+        } else {
+            shift = shift == .off ? .on : .off
+        }
+        lastShiftTap = now
+        rebuildRows()
     }
 
     // MARK: - 长按退格
@@ -179,9 +390,9 @@ final class KeyboardViewController: UIInputViewController {
         case .began:
             didLongPressBackspace = true
             deleteSyllable()
-            backspaceTimer = Timer.scheduledTimer(
-                withTimeInterval: 0.15, repeats: true
-            ) { [weak self] _ in self?.deleteSyllable() }
+            backspaceTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
+                self?.deleteSyllable()
+            }
         case .ended, .cancelled, .failed:
             backspaceTimer?.invalidate()
             backspaceTimer = nil
@@ -191,7 +402,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func deleteSyllable() {
-        if engine.deleteSyllable() {
+        if mode == .chinese, engine.deleteSyllable() {
             updateUI()
         } else {
             textDocumentProxy.deleteBackward()
@@ -200,27 +411,43 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - 按键
 
-    private func tapKey(_ title: String) {
-        if title == "⌫" {
-            if didLongPressBackspace {
-                // 长按已删过音节，这次抬起不重复删。
-                didLongPressBackspace = false
-                return
-            }
-            if engine.backspace() {
-                updateUI()
-            } else {
-                textDocumentProxy.deleteBackward()
+    private func tapLetter(_ ch: Character) {
+        if mode == .english {
+            let text = shift != .off ? String(ch).uppercased() : String(ch)
+            textDocumentProxy.insertText(text)
+            if shift == .on {
+                shift = .off
+                rebuildRows()
             }
             return
         }
-        guard let ch = title.first else { return }
         if engine.push(ch) { updateUI() }
     }
 
+    private func tapBackspace() {
+        if didLongPressBackspace {
+            didLongPressBackspace = false
+            return
+        }
+        if mode == .chinese, engine.backspace() {
+            updateUI()
+        } else {
+            textDocumentProxy.deleteBackward()
+        }
+    }
+
     private func tapCandidate(_ index: Int) {
-        guard let committed = engine.select(index) else { return }
-        // committed == "" 表示前缀词先 hold 住（未上屏），只刷新候选，不插文字。
+        guard mode == .chinese, let committed = engine.select(index) else { return }
+        if !committed.isEmpty {
+            textDocumentProxy.insertText(committed)
+            engine.flush()
+        }
+        updateUI()
+    }
+
+    /// 点译词：上屏英文单词，组合按选中文候选一样推进。
+    private func tapGloss(_ index: Int) {
+        guard mode == .chinese, let committed = engine.selectGloss(index) else { return }
         if !committed.isEmpty {
             textDocumentProxy.insertText(committed)
             engine.flush()
@@ -229,7 +456,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func tapSpace() {
-        if let committed = engine.space() {
+        if mode == .chinese, let committed = engine.space() {
             if !committed.isEmpty {
                 textDocumentProxy.insertText(committed)
                 engine.flush()
@@ -241,7 +468,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func tapReturn() {
-        if let committed = engine.commitRaw() {
+        if mode == .chinese, let committed = engine.commitRaw() {
             if !committed.isEmpty { textDocumentProxy.insertText(committed) }
             updateUI()
             return
@@ -251,7 +478,6 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - 刷新
 
-    /// 拼音行：光标不在末尾时在光标处插一个可见的 `|`。
     private func preeditDisplay() -> String {
         let preedit = engine.preedit
         guard engine.isComposing else { return "" }
@@ -264,11 +490,15 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateUI() {
-        preeditLabel.text = preeditDisplay()
-        let cands = engine.candidates
+        guard preeditLabel != nil else { return }
+        preeditLabel.text = mode == .chinese ? preeditDisplay() : ""
+        let cands = mode == .chinese ? engine.candidates : []
+        let glosses = mode == .chinese ? engine.candidateGlosses : []
         for (i, b) in candidateButtons.enumerated() {
-            let text = i < cands.count ? cands[i] : ""
-            b.setTitle(text, for: .normal)
+            b.setTitle(i < cands.count ? cands[i] : "", for: .normal)
+        }
+        for (i, b) in glossButtons.enumerated() {
+            b.setTitle(i < glosses.count ? glosses[i] : "", for: .normal)
         }
     }
 }

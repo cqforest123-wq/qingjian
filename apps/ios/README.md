@@ -1,8 +1,11 @@
-# 青简 iOS 拼音-only 版 · P2 拼音核心
+# 青简 iOS 版 · 0.2.0 译词 + 中英/数字符号
 
-容器 App + 键盘扩展 + Rust 静态库（C ABI），26 键键盘。P1 骨架已过模拟器验收；
-P2 拼音核心（全拼/简拼/整句/纠错/学习/退格/光标）已完成，host 测试 7/7、
-模拟器 UI 测试 6/6（含 P1 回归）全部通过。详见 `P2-REPORT.md`。
+容器 App + 键盘扩展 + Rust 静态库（C ABI），26 键键盘。P2 拼音核心
+（全拼/简拼/整句/纠错/学习/退格/光标）已完成；0.2.0 接入译词
+（候选下显示英文释义、点译词上屏英文，主 App 可关）、中/英切换、
+123 数字页、符号页、Shift 大写（中文模式 Shift 切英文大写）与 App 图标。
+译词表 `glossary-en.qj`（15 MB）与词库/语言模型同走 mmap 零拷贝，
+只算被摸过的页。
 
 ## 目录
 
@@ -13,7 +16,7 @@ P2 拼音核心（全拼/简拼/整句/纠错/学习/退格/光标）已完成�
 - `Qingjian/QingjianUITests/` — UI 测试（模拟器验收）
 - `core/` — Rust FFI crate `qingjian-ios`（`crate-type = staticlib`）
 - `core/tests/p2_core.rs` — P2 host 测试（真数据，全拼/简拼/整句/纠错/学习/光标）
-- `data/` — A 档数据：`dict.qj`（15 MB）+ `lm-top8.qj`（8.1 MB）
+- `data/` — A 档数据：`dict.qj`（15 MB）+ `lm-top8.qj`（8.1 MB）+ `glossary-en.qj`（15 MB 译词表）
 - `prebuilt/sim/` — 预编好的模拟器静态库（Xcode 链接用；有 cargo 时预构建脚本会重编）
 - `scripts/build-rust-sim.sh` — Xcode 预构建脚本
 

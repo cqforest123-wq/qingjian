@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		372BB392D96CF299ACD0FE0D /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40BD33AF2B9E03DA1EC5A1E /* KeyboardViewController.swift */; };
 		3A81C50366F46E2CC44DC152 /* dict.qj in Resources */ = {isa = PBXBuildFile; fileRef = CC8C137EF71446F275EC3320 /* dict.qj */; };
+		3E5EF7CA72FDE76493ADEFF7 /* glossary-en.qj in Resources */ = {isa = PBXBuildFile; fileRef = 0A04F87A93834FD12D561272 /* glossary-en.qj */; };
 		4393B8B34E3AEDC4F330C9BC /* lm-top8.qj in Resources */ = {isa = PBXBuildFile; fileRef = 25C6F9D59E0875985CB620D8 /* lm-top8.qj */; };
 		45AB22CA63C51E3CE9A95268 /* QingjianApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27248420F712B5A4E37900D9 /* QingjianApp.swift */; };
 		4FE7AB90D524072C347DC2EE /* QingjianUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD4B7E72844895B2DDA1144B /* QingjianUITests.swift */; };
@@ -52,6 +53,7 @@
 
 /* Begin PBXFileReference section */
 		09124BFA8DAC92EB2FBD1C42 /* QingjianKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = QingjianKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A04F87A93834FD12D561272 /* glossary-en.qj */ = {isa = PBXFileReference; path = "glossary-en.qj"; sourceTree = "<group>"; };
 		1B2529F4CDE399F7F58D4957 /* Keyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Keyboard.entitlements; sourceTree = "<group>"; };
 		25C6F9D59E0875985CB620D8 /* lm-top8.qj */ = {isa = PBXFileReference; path = "lm-top8.qj"; sourceTree = "<group>"; };
 		26461C9B4BEF15917B453F44 /* QingjianUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = QingjianUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -103,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				CC8C137EF71446F275EC3320 /* dict.qj */,
+				0A04F87A93834FD12D561272 /* glossary-en.qj */,
 				25C6F9D59E0875985CB620D8 /* lm-top8.qj */,
 			);
 			name = data;
@@ -250,6 +253,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3A81C50366F46E2CC44DC152 /* dict.qj in Resources */,
+				3E5EF7CA72FDE76493ADEFF7 /* glossary-en.qj in Resources */,
 				4393B8B34E3AEDC4F330C9BC /* lm-top8.qj in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -386,10 +390,10 @@
 		851D89C97E63B3098F61B1FF /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -399,7 +403,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.2.0;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;
@@ -433,10 +437,10 @@
 		CD89B3737F0ED572B02EE870 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -446,7 +450,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.2.0;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;

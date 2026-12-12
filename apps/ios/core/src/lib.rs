@@ -7,8 +7,13 @@
 //! 落盘到 App Group 共享目录；读不到 / 写不进时退回只在内存里学，不崩）、
 //! 退格 / 光标（`move_cursor_left/right`、`delete_syllable_backward`）。
 //!
-//! 数据：A 档 `dict.qj`（15 MB，mmap）+ `lm-top8.qj`（8.1 MB，mmap）。
-//! 两个文件都走 mmap，只算被摸过的页；常驻含义见 `apps/ios/README.md`。
+//! 数据：A 档 `dict.qj`（15 MB，mmap）+ `lm-top8.qj`（8.1 MB，mmap）
+//! + 译词表 `glossary-en.qj`（15 MB，mmap，`qj_load_glossary` 后装）。
+//! 三个文件都走 mmap，只算被摸过的页；常驻含义见 `apps/ios/README.md`。
+//!
+//! 译词（0.2.0）：候选旁显示英文释义（`qj_candidate_gloss`），点译词
+//! 上屏英文（`qj_select_gloss`，走引擎 `commit_translation`，学习与拼音
+//! 消耗和选中文候选一致）。`qj_set_gloss_enabled` 开关，默认开。
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -16,13 +21,16 @@ use std::path::Path;
 use std::ptr;
 
 use bamboo_slip::FontLibrary;
-use qingjian_core::{Candidate, Engine};
+use qingjian_core::{Candidate, Engine, Language};
 use qingjian_dictionary::Dictionary;
 use qingjian_learning::FrequencyLearner;
 use qingjian_lm::BigramModel;
+use qingjian_translate::Glossary;
 
 pub struct State {
     engine: Engine,
+    /// 译词开关（默认开）。关时不 annotate，候选不带译文。
+    gloss_enabled: bool,
     candidates: Vec<Candidate>,
     preedit: String,
     /// 光标在拼音行（`preedit`）里的字符下标（见 `Query::marked_cursor`）。
@@ -44,6 +52,11 @@ impl State {
                 self.cursor = query.marked_cursor();
                 let mut items = query.candidates.items;
                 items.truncate(10);
+                if self.gloss_enabled {
+                    let mut list = qingjian_core::CandidateList { items };
+                    self.engine.annotate(&mut list);
+                    items = list.items;
+                }
                 self.candidates = items;
             }
             Err(_) => {
@@ -116,6 +129,7 @@ fn create(
     }
     let mut state = State {
         engine,
+        gloss_enabled: true,
         candidates: Vec::new(),
         preedit: String::new(),
         cursor: 0,
@@ -379,6 +393,79 @@ pub extern "C" fn qj_last_commit(state: *mut State, buf: *mut c_char, buf_len: u
         return 0;
     };
     copy_out(&state.last_commit.clone(), buf, buf_len)
+}
+
+
+/// 装英文译词表（`glossary-en.qj`，mmap 零拷贝）。建引擎后调一次；
+/// 成功返回 1，文件打不开返回 0（译词只是没有，不影响打字）。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_load_glossary(state: *mut State, glossary_path: *const c_char) -> u8 {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let Some(path) = cstr_to_string(glossary_path) else {
+        return 0;
+    };
+    match Glossary::from_path(Language::English, Path::new(&path)) {
+        Ok(glossary) => {
+            state.engine.set_translator(Box::new(glossary));
+            state.refresh();
+            1
+        }
+        Err(_) => 0,
+    }
+}
+
+/// 译词开关（1 开 / 0 关，默认开）。关时候选不再带译文。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_set_gloss_enabled(state: *mut State, enabled: u8) {
+    let Some(state) = state_mut(&state) else {
+        return;
+    };
+    state.gloss_enabled = enabled != 0;
+    state.refresh();
+}
+
+/// 第 `index` 个候选的英文译词（首条释义的译文，如 `hello`，不带词性——
+/// 候选格窄，词性前缀会把英文截没；没译词返回空串）。
+/// `buf` 为空时只返回需要的字节数。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_candidate_gloss(
+    state: *mut State,
+    index: usize,
+    buf: *mut c_char,
+    buf_len: usize,
+) -> usize {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let text = state
+        .candidates
+        .get(index)
+        .and_then(|c| c.translation.as_ref())
+        .and_then(|t| t.senses().first())
+        .map(|sense| sense.text.clone())
+        .unwrap_or_default();
+    copy_out(&text, buf, buf_len)
+}
+
+/// 点译词：上屏第 `index` 个候选的英文译文（首条释义，不带词性），
+/// 结束/推进当前组合，学习与拼音消耗和选中文候选一致。
+/// 返回 1 表示有上屏文字（读 `qj_last_commit`）；没译词返回 0 且不动组合。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_select_gloss(state: *mut State, index: usize) -> u8 {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let Some(candidate) = state.candidates.get(index).cloned() else {
+        return 0;
+    };
+    let Some(commit) = state.engine.commit_translation(&candidate, 0) else {
+        return 0;
+    };
+    state.refresh();
+    state.last_commit = commit;
+    1
 }
 
 /// iOS 字体自检：在当前进程里建 `FontLibrary::system("zh-CN")`，

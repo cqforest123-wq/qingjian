@@ -86,3 +86,33 @@ fn font_self_test_reports_pingfang() {
         "宿主 macOS 上也应找到 PingFang：{text}"
     );
 }
+
+#[test]
+fn gloss_display_and_commit_english() {
+    let st = open();
+    let gloss = CString::new("/Volumes/1T/qingjian/apps/ios/data/glossary-en.qj").unwrap();
+    assert_eq!(qj_load_glossary(st, gloss.as_ptr()), 1, "译词表应能加载");
+    push_str(st, "nihao");
+    let first = read_string(|b, n| qj_candidate(st, 0, b, n));
+    assert_eq!(first, "你好");
+    let g = read_string(|b, n| qj_candidate_gloss(st, 0, b, n));
+    assert!(g.contains("hello"), "你好 的译词应含 hello，实际 {g}");
+    assert_eq!(qj_select_gloss(st, 0), 1, "点译词应上屏英文");
+    let commit = read_string(|b, n| qj_last_commit(st, b, n));
+    assert!(commit.contains("hello"), "上屏应为英文 hello，实际 {commit}");
+    assert!(!commit.contains("int."), "上屏英文不带词性，实际 {commit}");
+    qj_destroy(st);
+}
+
+#[test]
+fn gloss_toggle_off_hides_gloss() {
+    let st = open();
+    let gloss = CString::new("/Volumes/1T/qingjian/apps/ios/data/glossary-en.qj").unwrap();
+    assert_eq!(qj_load_glossary(st, gloss.as_ptr()), 1);
+    qj_set_gloss_enabled(st, 0);
+    push_str(st, "nihao");
+    let g = read_string(|b, n| qj_candidate_gloss(st, 0, b, n));
+    assert!(g.is_empty(), "关译词后不应有译文，实际 {g}");
+    assert_eq!(qj_select_gloss(st, 0), 0, "关译词后点译词不应上屏");
+    qj_destroy(st);
+}

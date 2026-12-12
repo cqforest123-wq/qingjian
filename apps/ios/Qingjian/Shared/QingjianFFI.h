@@ -26,6 +26,10 @@ size_t qj_preedit(void *state, char *buf, size_t buf_len);
 size_t qj_candidate_count(void *state);
 size_t qj_candidate(void *state, size_t index, char *buf, size_t buf_len);
 size_t qj_last_commit(void *state, char *buf, size_t buf_len);
+uint8_t qj_load_glossary(void *state, const char *glossary_path);
+void qj_set_gloss_enabled(void *state, uint8_t enabled);
+size_t qj_candidate_gloss(void *state, size_t index, char *buf, size_t buf_len);
+uint8_t qj_select_gloss(void *state, size_t index);
 char *qj_font_self_test(void);
 void qj_free_string(char *p);
 

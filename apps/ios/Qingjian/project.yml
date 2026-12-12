@@ -27,11 +27,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.predestina.qingjian
         PRODUCT_NAME: Qingjian
         # 版本须与键盘扩展一致（上架要求）：扩展用静态 Info.plist，
-        # 其 CFBundleShortVersionString 0.1.1 / CFBundleVersion 1；主 App 此前无显式版本
+        # 其 CFBundleShortVersionString 0.2.0 / CFBundleVersion 2；主 App 此前无显式版本
         # （Xcode 默认 1.0 / 1），与扩展不一致。改版本号时两处一起改。
-        MARKETING_VERSION: "0.1.1"
-        CURRENT_PROJECT_VERSION: "1"
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: Qingjian/Qingjian.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Shared/QingjianFFI.h
@@ -52,6 +52,8 @@ targets:
       - path: ../data/dict.qj
         buildPhase: resources
       - path: ../data/lm-top8.qj
+        buildPhase: resources
+      - path: ../data/glossary-en.qj
         buildPhase: resources
     settings:
       base:

@@ -195,6 +195,70 @@ final class QingjianUITests: XCTestCase {
         XCTAssertLessThan(elapsed, 300, "10 轮打字用时 \(elapsed) 秒")
     }
 
+
+    /// 0.2.0：译词显示 + 点译词上屏英文 + 中英切换 + 123 + Shift 大写。
+    func testGlossEnglishNumbersShift() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        // 译词显示：nihao 首选 你好，译词含 hello
+        typeKeys(app, "nihao")
+        let cand0 = app.buttons["candidate_0"]
+        XCTAssertTrue(cand0.waitForExistence(timeout: 5))
+        XCTAssertEqual(cand0.label, "你好")
+        let gloss0 = app.buttons["gloss_0"]
+        XCTAssertTrue(gloss0.waitForExistence(timeout: 5), "译词格没出现")
+        XCTAssertTrue(gloss0.label.contains("hello"), "译词应含 hello，实际 \(gloss0.label)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "gloss-nihao"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        // 点译词上屏英文（不带词性）
+        gloss0.tap()
+        let afterGloss = field.value as? String ?? ""
+        XCTAssertTrue(afterGloss.contains("hello"), "点译词应上屏 hello，实际 \(afterGloss)")
+        XCTAssertFalse(afterGloss.contains("int."), "上屏英文不带词性，实际 \(afterGloss)")
+
+        // 中英切换：英 -> 直接上屏字母；Shift 下一字母大写
+        app.buttons["key_mode"].tap()
+        XCTAssertTrue(app.buttons["key_h"].waitForExistence(timeout: 5))
+        typeKeys(app, "hi")
+        app.buttons["key_shift"].tap()
+        typeKeys(app, "a")
+        typeKeys(app, "b")
+        var value = field.value as? String ?? ""
+        XCTAssertTrue(value.hasSuffix("hiAb"), "英文+Shift 应得 hiAb，实际 \(value)")
+
+        // 123 数字页
+        app.buttons["key_123"].tap()
+        XCTAssertTrue(app.buttons["key_1"].waitForExistence(timeout: 5))
+        app.buttons["key_1"].tap()
+        app.buttons["key_2"].tap()
+        app.buttons["key_3"].tap()
+        value = field.value as? String ?? ""
+        XCTAssertTrue(value.hasSuffix("hiAb123"), "123 页应上屏 123，实际 \(value)")
+
+        // 回拼音模式（123 页返回的是进 123 前的英文模式，再点中/英切回中文）
+        app.buttons["key_mode"].tap()
+        XCTAssertTrue(app.buttons["key_n"].waitForExistence(timeout: 5))
+        app.buttons["key_mode"].tap()
+        XCTAssertTrue(app.buttons["key_n"].waitForExistence(timeout: 5))
+        typeKeys(app, "nihao")
+        XCTAssertEqual(app.buttons["candidate_0"].label, "你好", "切回中文应能继续拼音")
+    }
+
     // MARK: - 辅助
 
     /// 切到青简键盘（最多 6 次）。注意：青简是扩展进程的 UI，app.keyboards 查不到它，键都在 App 级查。
