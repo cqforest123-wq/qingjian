@@ -523,6 +523,26 @@ final class QingjianUITests: XCTestCase {
         return progress
     }
 
+    /// 学习语言预留：英语可选且已选中，日语词库未备置灰不可选；
+    /// 诊断里应报学习语言。日语词库到位后本测试改验真切换。
+    func testLearningLanguageReservedJapaneseUnavailable() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        for _ in 0..<8 where !app.buttons["learningLanguage_en"].exists { app.swipeUp() }
+        let en = app.buttons["learningLanguage_en"]
+        XCTAssertTrue(en.waitForExistence(timeout: 10), "英语学习语言行没出现")
+        XCTAssertTrue(en.isEnabled, "英语应可选")
+        let ja = app.buttons["learningLanguage_ja"]
+        XCTAssertTrue(ja.waitForExistence(timeout: 10), "日语学习语言行没出现")
+        XCTAssertFalse(ja.isEnabled, "日语词库未备应置灰不可选")
+        XCTAssertTrue(ja.label.contains("词库未备"), "日语行应标注词库未备：\(ja.label)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "learning-language"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     @discardableResult
     private func tapCell(_ app: XCUIApplication, _ name: String) -> Bool {
         // iOS 27 的设置用 collection view；行本身的标识匹配不上时直接点行内文字；

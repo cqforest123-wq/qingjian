@@ -17,10 +17,39 @@ final class QingjianEngine {
     private(set) var glossLoaded = false
     /// 英文音标表是否装上（english-ipa.qj，mmap）。
     private(set) var ipaLoaded = false
-    /// 个人词库文件（学习目录下 `user-glossary-en.tsv`，App Group 共享时
-    /// 主 App 与键盘看同一份；拿不到学习目录时为 nil，个人词库不可用）。
+    /// 学习语言（译词目标语）。原版支持英/日/西/越/德，iOS 目前只带
+    /// 英文词库；日语词库数据未备（仓库里只有 37 行样例，无 glossary-ja.qj），
+    /// 先把结构预留：偏好、词库文件名、个人词库与生词本都按语言分开，
+    /// 日语词库到位后把 glossary-ja.qj 放进 data 并加进工程资源即可启用。
+    enum LearningLanguage: String, CaseIterable {
+        case english = "en"
+        case japanese = "ja"
+        var displayName: String { self == .english ? "英语" : "日语" }
+        /// 词库资源名（不带 .qj）。
+        var glossaryResource: String { "glossary-\(rawValue)" }
+        /// 该语言词库文件是否已随包带上。没带上就不可选，不硬凑。
+        var isAvailable: Bool { QingjianEngine.dataPath(name: glossaryResource) != nil }
+    }
+
+    /// 学习语言偏好，存 App Group 共享 defaults，主 App 改、键盘读。
+    /// 存了不可用语言（词库被撤）时回退英语，不让译词整片消失。
+    static var learningLanguagePref: LearningLanguage {
+        get {
+            let code = glossDefaults.string(forKey: "learningLanguage") ?? "en"
+            let lang = LearningLanguage(rawValue: code) ?? .english
+            return lang.isAvailable ? lang : .english
+        }
+        set { glossDefaults.set(newValue.rawValue, forKey: "learningLanguage") }
+    }
+
+    /// 个人词库文件（学习目录下 `user-glossary-<语言>.tsv`，按学习语言分开；
+    /// 英语沿用既有 `user-glossary-en.tsv`。App Group 共享时主 App 与键盘
+    /// 看同一份；拿不到学习目录时为 nil，个人词库不可用）。
     var personalGlossaryPath: String? {
-        learnDir.map { ($0 as NSString).appendingPathComponent("user-glossary-en.tsv") }
+        learnDir.map {
+            ($0 as NSString).appendingPathComponent(
+                "user-glossary-\(Self.learningLanguagePref.rawValue).tsv")
+        }
     }
 
     /// 译词开关（默认开）。存 App Group 共享 defaults，主 App 改、键盘读；
@@ -54,7 +83,7 @@ final class QingjianEngine {
         }
         ready = state != nil
         if !ready { lastError = "qj_create 失败" }
-        if let state, let gloss = Self.dataPath(name: "glossary-en") {
+        if let state, let gloss = Self.dataPath(name: Self.learningLanguagePref.glossaryResource) {
             if let personal = personalGlossaryPath {
                 glossLoaded = qj_load_glossary_layered(state, gloss, personal) != 0
             } else {
@@ -192,7 +221,9 @@ final class QingjianEngine {
 
     /// 音标表首次用时才装（mmap，4.4MB 文件页按需摸）。
     private func ensureIpaLoaded() {
-        guard let state, !ipaLoaded, let ipa = Self.dataPath(name: "english-ipa") else { return }
+        // 音标表是英文专属；日语的读音走词条 reading 字段（假名），不装音标表。
+        guard Self.learningLanguagePref == .english,
+              let state, !ipaLoaded, let ipa = Self.dataPath(name: "english-ipa") else { return }
         ipaLoaded = qj_load_pronunciations(state, ipa) != 0
     }
 
@@ -252,10 +283,13 @@ final class QingjianEngine {
     /// 复习间隔（天）：收藏后 1 天，认识后依次 3、7、15 天，之后保持 15 天。
     static let reviewIntervalsDays = [1, 3, 7, 15]
 
-    /// 生词本文件（学习目录下 `wordbook.tsv`，App Group 共享时
-    /// 键盘收藏、主 App 立刻看得到；拿不到学习目录时为 nil）。
+    /// 生词本文件（按学习语言分开：英语沿用既有 `wordbook.tsv` 不迁移，
+    /// 其他语言 `wordbook-<语言>.tsv`；App Group 共享时键盘收藏、
+    /// 主 App 立刻看得到；拿不到学习目录时为 nil）。
     var wordbookPath: String? {
-        learnDir.map { ($0 as NSString).appendingPathComponent("wordbook.tsv") }
+        let lang = Self.learningLanguagePref
+        let name = lang == .english ? "wordbook.tsv" : "wordbook-\(lang.rawValue).tsv"
+        return learnDir.map { ($0 as NSString).appendingPathComponent(name) }
     }
 
     /// 生词本全部条目，按收藏时间倒序（新收藏在最前）。
@@ -523,6 +557,7 @@ final class QingjianEngine {
         }
         lines.append("App Group：\(appGroupAvailable ? "可用" : "不可用（模拟器无签名或未授权）")")
         lines.append("译词开关（主 App 读）：\(Self.glossEnabledPref ? "开" : "关")")
+        lines.append("学习语言：\(Self.learningLanguagePref.displayName)（\(Self.learningLanguagePref.rawValue)）")
         var personalLine = "个人词库：\(personalEntries().count)条"
         if let path = personalGlossaryPath,
            let attrs = try? FileManager.default.attributesOfItem(atPath: path),

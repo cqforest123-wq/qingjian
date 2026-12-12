@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var engineTest = ""
     @State private var learnInfo = ""
     @State private var glossEnabled = QingjianEngine.glossEnabledPref
+    @State private var learningLanguage = QingjianEngine.learningLanguagePref
     @State private var personal: [(word: String, english: String)] = []
     @State private var newWord = ""
     @State private var newEnglish = ""
@@ -83,6 +84,28 @@ struct ContentView: View {
                             QingjianEngine.shared.applyGlossPref()
                         }
                     Text("打拼音时候选下显示英文释义，点英文可直接上屏英文单词。长按候选可看全部释义和音标。")
+                        .font(.footnote)
+                    ForEach(QingjianEngine.LearningLanguage.allCases, id: \.rawValue) { lang in
+                        Button {
+                            learningLanguage = lang
+                            QingjianEngine.learningLanguagePref = lang
+                            refreshPersonal()
+                            refreshWordbook()
+                        } label: {
+                            HStack {
+                                Text(lang.isAvailable
+                                     ? "学习语言：\(lang.displayName)"
+                                     : "学习语言：\(lang.displayName)（词库未备）")
+                                Spacer()
+                                if learningLanguage == lang {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                        .disabled(!lang.isAvailable)
+                        .accessibilityIdentifier("learningLanguage_\(lang.rawValue)")
+                    }
+                    Text("日语词库还没备好，先留位置；词库到位后这里就能选，个人词库和生词本按语言分开存，不会混。")
                         .font(.footnote)
                 }
                 Section("个人词库") {
