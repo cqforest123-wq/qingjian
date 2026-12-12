@@ -37,12 +37,14 @@ final class KeyboardViewController: UIInputViewController {
         // 扩展进程常驻：上次收起时没上屏的组句是残留，清掉再开始，
         // 不然切 App 回来拼音接着上次的、拼出重复词。
         engine.reset()
+        engine.reportExtensionDiagnostics()
         updateUI()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         engine.flush()
+        engine.reportExtensionDiagnostics()
         hideGlossDetail()
     }
 

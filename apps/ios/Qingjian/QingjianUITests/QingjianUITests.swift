@@ -29,11 +29,33 @@ final class QingjianUITests: XCTestCase {
 
     /// P2：容器 App 里看学习目录（App Group 是否可用、目录落到哪）。
     /// 模拟器无签名构建预期 App Group 不可用、退回本进程 Application Support。
+/// P3 准备：诊断页一页看全 + 500 次选词压力（内存曲线在结果文本里）。
+    func testDiagnosticsAndStressInApp() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        app.buttons["diagButton"].tap()
+        let diag = app.staticTexts["diagResult"]
+        XCTAssertTrue(diag.waitForExistence(timeout: 10), "diagResult 没出现")
+        XCTAssertTrue(diag.label.contains("physFootprintMB"), "诊断应含 footprint：\(diag.label)")
+        XCTAssertTrue(diag.label.contains("个人词库"), "诊断应含个人词库：\(diag.label)")
+        XCTAssertTrue(diag.label.contains("mmap"), "诊断应含数据文件：\(diag.label)")
+        for _ in 0..<5 where !app.buttons["stressButton"].exists { app.swipeUp() }
+        app.buttons["stressButton"].tap()
+        let stress = app.staticTexts["stressResult"]
+        XCTAssertTrue(stress.waitForExistence(timeout: 10), "stressResult 没出现")
+        let pred = NSPredicate(format: "label CONTAINS %@", "stressDone iterations=500")
+        expectation(for: pred, evaluatedWith: stress, handler: nil)
+        waitForExpectations(timeout: 60)
+        XCTAssertTrue(stress.label.contains("曲线"), "压力结果应含内存曲线：\(stress.label)")
+    }
+
     func testLearnDirInfoInApp() throws {
         let app = XCUIApplication()
         // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
         app.terminate()
         app.launch()
+        for _ in 0..<5 where !app.buttons["learnInfoButton"].exists { app.swipeUp() }
         app.buttons["learnInfoButton"].tap()
         let info = app.staticTexts["learnInfoResult"]
         XCTAssertTrue(info.waitForExistence(timeout: 10), "learnInfoResult 没出现")

@@ -12,6 +12,8 @@ struct ContentView: View {
     @State private var newWord = ""
     @State private var newEnglish = ""
     @State private var personalMessage = ""
+    @State private var diagInfo = ""
+    @State private var stressInfo = ""
 
     var body: some View {
         NavigationStack {
@@ -31,6 +33,22 @@ struct ContentView: View {
                         .accessibilityIdentifier("selfTestResult")
                     Text(engineTest)
                         .accessibilityIdentifier("engineResult")
+                }
+                Section("P3 诊断") {
+                    Button("刷新诊断") { diagInfo = QingjianEngine.shared.diagnosticsText() }
+                        .accessibilityIdentifier("diagButton")
+                    Text(diagInfo)
+                        .accessibilityIdentifier("diagResult")
+                        .font(.footnote)
+                    Button("压力测试（500 次选词）") {
+                        stressInfo = QingjianEngine.shared.stressTest()
+                    }
+                    .accessibilityIdentifier("stressButton")
+                    Text(stressInfo)
+                        .accessibilityIdentifier("stressResult")
+                        .font(.footnote)
+                    Text("真机验证：先在任意输入框用青简键盘打几个字，再回这里点「刷新诊断」截图即可。键盘须在设置里允许完全访问，扩展内存与共享状态才上报得过来。")
+                        .font(.footnote)
                 }
                 Section("学习数据") {
                     Button("查看学习目录") { showLearnInfo() }
@@ -90,7 +108,7 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("青简")
-            .onAppear { refreshPersonal() }
+            .onAppear { refreshPersonal(); diagInfo = QingjianEngine.shared.diagnosticsText() }
         }
     }
 

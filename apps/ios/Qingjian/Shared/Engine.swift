@@ -61,9 +61,7 @@ final class QingjianEngine {
                 glossLoaded = qj_load_glossary(state, gloss) != 0
             }
         }
-        if let state, let ipa = Self.dataPath(name: "english-ipa") {
-            ipaLoaded = qj_load_pronunciations(state, ipa) != 0
-        }
+        // 音标表懒装：只有长按候选看详情时才用，不占键盘常驻内存。
         applyGlossPref()
     }
 
@@ -168,6 +166,7 @@ final class QingjianEngine {
     /// 没译词返回 nil。
     func glossDetail(_ index: Int) -> (word: String, isPersonal: Bool, senses: [GlossSense])? {
         guard let state else { return nil }
+        ensureIpaLoaded()
         let raw = readString { qj_candidate_gloss_detail(state, index, $0, $1) }
         let lines = raw.split(separator: "\n", omittingEmptySubsequences: false)
         guard lines.count >= 2 else { return nil }
@@ -188,6 +187,13 @@ final class QingjianEngine {
         guard let state else { return nil }
         guard qj_select_gloss_sense(state, index, sense) != 0 else { return nil }
         return lastCommit
+    }
+
+
+    /// 音标表首次用时才装（mmap，4.4MB 文件页按需摸）。
+    private func ensureIpaLoaded() {
+        guard let state, !ipaLoaded, let ipa = Self.dataPath(name: "english-ipa") else { return }
+        ipaLoaded = qj_load_pronunciations(state, ipa) != 0
     }
 
     // MARK: - 个人词库（主 App 增删查，文件与键盘共享）
@@ -308,6 +314,100 @@ final class QingjianEngine {
         }
         guard kr == KERN_SUCCESS else { return -1 }
         return Double(info.phys_footprint) / 1_048_576
+    }
+
+
+    // MARK: - P3 诊断（自检页一页看全，真机截图即可回报）
+
+    /// 键盘扩展把自己的 footprint 与共享状态写进 App Group defaults，
+    /// 主 App 自检页读出来。键盘未开完全访问时写不进共享区，
+    /// 主 App 会显示「未收到扩展上报」，这本身就是诊断结论。
+    func reportExtensionDiagnostics() {
+        let d = Self.glossDefaults
+        d.set(Self.physFootprintMB(), forKey: "extFootprintMB")
+        d.set(Date().timeIntervalSince1970, forKey: "extReportTime")
+        d.set(Self.glossEnabledPref, forKey: "extGlossEnabled")
+        d.set(personalEntries().count, forKey: "extPersonalCount")
+        d.set(glossLoaded, forKey: "extGlossLoaded")
+        d.set(ipaLoaded, forKey: "extIpaLoaded")
+        d.set(appGroupAvailable, forKey: "extAppGroup")
+    }
+
+    private static func fileMB(_ path: String?) -> String {
+        guard let path,
+              let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+              let size = attrs[.size] as? NSNumber
+        else { return "缺失" }
+        return String(format: "%.1fMB", Double(size.int64Value) / 1_048_576)
+    }
+
+    /// 一页诊断文本：版本、两进程 footprint、App Group 共享状态、
+    /// 个人词库条数与最后同步（文件修改时间）、数据文件大小与装载状态。
+    /// 数据文件全部 mmap，只算摸过的页，footprint 应远小于文件总和。
+    func diagnosticsText() -> String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        let fmt = DateFormatter()
+        fmt.dateFormat = "MM-dd HH:mm:ss"
+        var lines: [String] = []
+        lines.append("版本 \(version) (\(build)) 引擎\(ready ? "就绪" : "未就绪：\(lastError)")")
+        lines.append(String(format: "主 App physFootprintMB=%.1f", Self.physFootprintMB()))
+        let d = Self.glossDefaults
+        if d.object(forKey: "extReportTime") != nil {
+            let t = Date(timeIntervalSince1970: d.double(forKey: "extReportTime"))
+            lines.append(String(
+                format: "键盘扩展 physFootprintMB=%.1f（上报于 %@）",
+                d.double(forKey: "extFootprintMB"), fmt.string(from: t)))
+            lines.append("扩展看到：译词开关=\(d.bool(forKey: "extGlossEnabled") ? "开" : "关") 个人词库=\(d.integer(forKey: "extPersonalCount"))条 译词表=\(d.bool(forKey: "extGlossLoaded") ? "已装" : "未装") 音标表=\(d.bool(forKey: "extIpaLoaded") ? "已装" : "未装") AppGroup=\(d.bool(forKey: "extAppGroup") ? "可用" : "不可用")")
+        } else {
+            lines.append("键盘扩展：未收到上报（先打开青简键盘打几个字；仍无则键盘未允许完全访问，共享区写不进）")
+        }
+        lines.append("App Group：\(appGroupAvailable ? "可用" : "不可用（模拟器无签名或未授权）")")
+        lines.append("译词开关（主 App 读）：\(Self.glossEnabledPref ? "开" : "关")")
+        var personalLine = "个人词库：\(personalEntries().count)条"
+        if let path = personalGlossaryPath,
+           let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+           let mtime = attrs[.modificationDate] as? Date {
+            personalLine += "，最后同步 \(fmt.string(from: mtime))"
+        } else {
+            personalLine += "，文件尚不存在（加一条即生成）"
+        }
+        lines.append(personalLine)
+        lines.append("学习目录：\(learnDir ?? "无（只在内存）")")
+        lines.append("数据文件（mmap）：dict \(Self.fileMB(Self.dataPath(name: "dict"))) / lm \(Self.fileMB(Self.dataPath(name: "lm-top8"))) / 译词 \(Self.fileMB(Self.dataPath(name: "glossary-en")))\(glossLoaded ? "已装" : "未装") / 音标 \(Self.fileMB(Self.dataPath(name: "english-ipa")))\(ipaLoaded ? "已装" : "懒装未触发")")
+        return lines.joined(separator: "\n")
+    }
+
+    /// 长时打字压力：多组拼音循环选词上屏，采样 footprint。
+    /// 模拟器与真机都能在自检页点跑；返回一页结果文本。
+    func stressTest(iterations: Int = 500) -> String {
+        guard ready else { return "引擎未就绪：\(lastError)" }
+        let samples = ["nihao", "woxiangqubeijing", "xiexie", "jintian", "xuexi",
+                       "zhongguo", "pengyou", "gongzuo", "shijian", "diannao"]
+        reset()
+        let startMB = Self.physFootprintMB()
+        var peakMB = startMB
+        var curve: [String] = [String(format: "%.1f", startMB)]
+        var commits = 0
+        let t0 = Date()
+        for i in 0..<iterations {
+            for ch in samples[i % samples.count] { _ = push(ch) }
+            if let c = select(0), !c.isEmpty { commits += 1 }
+            reset()
+            if (i + 1) % 50 == 0 {
+                let mb = Self.physFootprintMB()
+                peakMB = max(peakMB, mb)
+                curve.append(String(format: "%.1f", mb))
+            }
+        }
+        let endMB = Self.physFootprintMB()
+        let secs = Date().timeIntervalSince(t0)
+        let result = String(
+            format: "stressDone iterations=%d commits=%d 用时=%.1fs physFootprintMB 起=%.1f 峰=%.1f 终=%.1f 增长=%.1f\n曲线(每50次): %@",
+            iterations, commits, secs, startMB, peakMB, endMB, endMB - startMB,
+            curve.joined(separator: " → "))
+        Self.glossDefaults.set(result, forKey: "lastStress")
+        return result
     }
 
     private func readString(_ get: (UnsafeMutablePointer<CChar>?, Int) -> Int) -> String {
