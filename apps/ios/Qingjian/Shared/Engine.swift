@@ -229,15 +229,28 @@ final class QingjianEngine {
 
     // MARK: - 生词本（键盘收藏译词，主 App 查看；文件与键盘共享）
 
-    /// 生词本一条：中文词、英文、音标、词性、收藏时间。
+    /// 生词本一条：中文词、英文、音标、词性、收藏时间，外加复习进度。
+    /// 复习间隔 1/3/7/15 天：收藏后 1 天到期，认识推进一档（封顶 15 天），
+    /// 不认识回到 1 天。本地文件存，不推送、不打卡。
     struct WordbookEntry: Identifiable {
         var chinese: String
         var english: String
         var ipa: String
         var pos: String
         var savedAt: Date
+        /// 复习档位 0...3，对应下次间隔 reviewIntervalsDays[stage]。
+        var reviewStage: Int = 0
+        /// 下次到期时间；nil 表示还没复习过，按收藏时间 +1 天算。
+        var nextReviewAt: Date?
         var id: String { chinese + "\t" + english.lowercased() }
+        var dueAt: Date {
+            nextReviewAt ?? savedAt.addingTimeInterval(86400)
+        }
+        func isDue(now: Date = Date()) -> Bool { dueAt <= now }
     }
+
+    /// 复习间隔（天）：收藏后 1 天，认识后依次 3、7、15 天，之后保持 15 天。
+    static let reviewIntervalsDays = [1, 3, 7, 15]
 
     /// 生词本文件（学习目录下 `wordbook.tsv`，App Group 共享时
     /// 键盘收藏、主 App 立刻看得到；拿不到学习目录时为 nil）。
@@ -252,11 +265,17 @@ final class QingjianEngine {
         else { return [] }
         return raw.split(separator: "\n").compactMap { line -> WordbookEntry? in
             let f = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard f.count == 5, let epoch = Double(f[0]) else { return nil }
-            return WordbookEntry(
+            // 旧格式 5 列（无复习进度）；新格式 7 列，多复习档位与下次到期。
+            guard f.count >= 5, let epoch = Double(f[0]) else { return nil }
+            var entry = WordbookEntry(
                 chinese: String(f[1]), english: String(f[2]),
                 ipa: String(f[3]), pos: String(f[4]),
                 savedAt: Date(timeIntervalSince1970: epoch))
+            if f.count >= 7, let stage = Int(f[5]), let next = Double(f[6]) {
+                entry.reviewStage = min(max(stage, 0), Self.reviewIntervalsDays.count - 1)
+                entry.nextReviewAt = next > 0 ? Date(timeIntervalSince1970: next) : nil
+            }
+            return entry
         }.sorted { $0.savedAt > $1.savedAt }
     }
 
@@ -298,7 +317,10 @@ final class QingjianEngine {
         }
         let text = entries.map {
             [String($0.savedAt.timeIntervalSince1970), clean($0.chinese),
-             clean($0.english), clean($0.ipa), clean($0.pos)].joined(separator: "\t")
+             clean($0.english), clean($0.ipa), clean($0.pos),
+             String($0.reviewStage),
+             String($0.nextReviewAt?.timeIntervalSince1970 ?? 0)]
+                .joined(separator: "\t")
         }.joined(separator: "\n") + (entries.isEmpty ? "" : "\n")
         do {
             try text.write(toFile: path, atomically: true, encoding: .utf8)
@@ -306,6 +328,55 @@ final class QingjianEngine {
         } catch {
             return false
         }
+    }
+
+    /// 已到期的生词，按到期时间先后（最久没复习的在最前）。
+    func wordbookDueEntries(now: Date = Date()) -> [WordbookEntry] {
+        wordbookEntries().filter { $0.isDue(now: now) }
+            .sorted { $0.dueAt < $1.dueAt }
+    }
+
+    /// 下一批生词的到期时间（没有生词返回 nil）。复习页无到期词时明说用。
+    func wordbookNextDueAt(now: Date = Date()) -> Date? {
+        wordbookEntries().map(\.dueAt).filter { $0 > now }.min()
+    }
+
+    /// 复习一条并落盘：认识推进一档（1→3→7→15 天，封顶保持 15），
+    /// 不认识回到 1 天。返回更新后的条目；条目不存在返回 nil。
+    @discardableResult
+    func wordbookReview(chinese: String, english: String, known: Bool,
+                        now: Date = Date()) -> WordbookEntry? {
+        var entries = wordbookEntries()
+        guard let i = entries.firstIndex(where: {
+            $0.chinese == chinese && $0.english.lowercased() == english.lowercased()
+        }) else { return nil }
+        if known {
+            entries[i].reviewStage = min(entries[i].reviewStage + 1,
+                                         Self.reviewIntervalsDays.count - 1)
+        } else {
+            entries[i].reviewStage = 0
+        }
+        let days = Self.reviewIntervalsDays[entries[i].reviewStage]
+        entries[i].nextReviewAt = now.addingTimeInterval(Double(days) * 86400)
+        return wordbookSave(entries) ? entries[i] : nil
+    }
+
+    /// UI 测试种子（仅 Debug 主 App 在环境变量开关下调用）：一条已到期、
+    /// 一条未到期，验证复习队列只收到期词。重复调用结果一致。
+    func wordbookSeedReviewDemo(now: Date = Date()) {
+        var entries = wordbookEntries().filter {
+            !($0.chinese == "你好" && $0.english.lowercased() == "hello")
+                && !($0.chinese == "谢谢" && $0.english.lowercased() == "thank")
+        }
+        entries.append(WordbookEntry(
+            chinese: "你好", english: "hello", ipa: "/həˈloʊ/", pos: "int.",
+            savedAt: now.addingTimeInterval(-2 * 86400),
+            reviewStage: 0, nextReviewAt: now.addingTimeInterval(-86400)))
+        entries.append(WordbookEntry(
+            chinese: "谢谢", english: "thank", ipa: "/θæŋk/", pos: "v.",
+            savedAt: now, reviewStage: 0,
+            nextReviewAt: now.addingTimeInterval(86400)))
+        _ = wordbookSave(entries)
     }
 
     /// 生词本导出文本：一行一条「中文 英文 音标」，按收藏时间倒序。

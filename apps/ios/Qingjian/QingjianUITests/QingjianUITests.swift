@@ -402,6 +402,47 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["hello"].waitForExistence(timeout: 5), "搜 hello 应命中")
     }
 
+    /// 生词复习：种子一条到期（你好 hello）一条未到期（谢谢 thank），
+    /// 复习页只收到期词；卡片翻面看英文+音标，点认识推进间隔后本轮结束，
+    /// 回生词本到期数归零。
+    func testReviewDueCardFlipAndAdvance() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let link = app.buttons["reviewEntryLink"]
+        for _ in 0..<8 where !link.exists { app.swipeUp() }
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "复习入口没找到")
+        XCTAssertTrue(link.label.contains("1 个"),
+                      "到期应只有 1 个（未到期的谢谢不进队列）：\(link.label)")
+        link.tap()
+        let chinese = app.staticTexts["reviewChinese"]
+        XCTAssertTrue(chinese.waitForExistence(timeout: 10), "复习卡片没出现")
+        XCTAssertEqual(chinese.label, "你好")
+        XCTAssertTrue(app.staticTexts["reviewProgress"].label.contains("1 / 1"),
+                      "队列应只有 1 个：\(app.staticTexts["reviewProgress"].label)")
+        // 翻面前英文不露面
+        XCTAssertFalse(app.staticTexts["reviewEnglish"].exists, "翻面前不应看到英文")
+        app.buttons["reviewCard"].tap()
+        let english = app.staticTexts["reviewEnglish"]
+        XCTAssertTrue(english.waitForExistence(timeout: 5), "翻面后英文没出现")
+        XCTAssertEqual(english.label, "hello")
+        XCTAssertTrue(app.staticTexts["reviewIpa"].exists, "翻面后音标没出现")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "review-card-flipped"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["reviewKnown"].tap()
+        XCTAssertTrue(app.staticTexts["reviewDone"].waitForExistence(timeout: 5),
+                      "认识后本轮应结束")
+        app.buttons["reviewBack"].tap()
+        // 回生词本：你好已推进间隔，今天没有到期的了
+        let linkAfter = app.buttons["reviewEntryLink"]
+        XCTAssertTrue(linkAfter.waitForExistence(timeout: 10), "返回后复习入口没找到")
+        XCTAssertTrue(linkAfter.label.contains("没有到期的"),
+                      "复习后到期数应归零：\(linkAfter.label)")
+    }
+
     // MARK: - 辅助
 
     /// 切到青简键盘（最多 6 次）。注意：青简是扩展进程的 UI，app.keyboards 查不到它，键都在 App 级查。

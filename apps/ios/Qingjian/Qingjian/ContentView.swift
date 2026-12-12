@@ -3,6 +3,10 @@ import SwiftUI
 /// 容器 App 最小功能：放数据说明、开关页（自检）、调试输入框。
 /// 真正的打字在键盘扩展里；这里的输入框用来在模拟器里调出键盘。
 struct ContentView: View {
+    #if DEBUG
+    /// UI 测试种子只在启动时种一次，复习页返回触发 onAppear 时不能重种。
+    private static var didSeedReview = false
+    #endif
     @State private var text = ""
     @State private var selfTest = ""
     @State private var engineTest = ""
@@ -16,6 +20,10 @@ struct ContentView: View {
     @State private var stressInfo = ""
     @State private var wordbook: [QingjianEngine.WordbookEntry] = []
     @State private var wordbookSearch = ""
+
+    private var wordbookDueCount: Int {
+        wordbook.filter { $0.isDue() }.count
+    }
 
     private var wordbookFiltered: [QingjianEngine.WordbookEntry] {
         let q = wordbookSearch.trimmingCharacters(in: .whitespaces)
@@ -113,8 +121,16 @@ struct ContentView: View {
                     }
                 }
                 Section("生词本") {
-                    Text("打字时长按候选，在释义旁点☆收藏，中文+英文+音标存这里，共 \(wordbook.count) 条，新收藏在最前。")
+                    Text("打字时长按候选，在释义旁点☆收藏，中文+英文+音标存这里，共 \(wordbook.count) 条，新收藏在最前。收藏后 1 天到期复习，认识依次隔 3、7、15 天，不认识回到 1 天。想起来就翻，不推送、不打卡。")
                         .font(.footnote)
+                    NavigationLink {
+                        ReviewView()
+                    } label: {
+                        Text(wordbookDueCount > 0
+                             ? "复习到期生词（\(wordbookDueCount) 个）"
+                             : "复习生词（今天没有到期的）")
+                    }
+                    .accessibilityIdentifier("reviewEntryLink")
                     TextField("搜中文或英文", text: $wordbookSearch)
                         .accessibilityIdentifier("wordbookSearchField")
                         .textInputAutocapitalization(.never)
@@ -122,6 +138,11 @@ struct ContentView: View {
                     ForEach(wordbookFiltered) { entry in
                         HStack {
                             Text(entry.chinese)
+                            if entry.isDue() {
+                                Text("到期")
+                                    .font(.footnote)
+                                    .foregroundStyle(.orange)
+                            }
                             Spacer()
                             VStack(alignment: .trailing) {
                                 Text(entry.english)
@@ -159,6 +180,14 @@ struct ContentView: View {
             }
             .navigationTitle("青简")
             .onAppear {
+                #if DEBUG
+                // UI 测试种子：一条到期一条未到期，验复习队列（Release 不带）
+                if ProcessInfo.processInfo.environment["QINGJIAN_SEED_REVIEW"] == "1",
+                   !Self.didSeedReview {
+                    Self.didSeedReview = true
+                    QingjianEngine.shared.wordbookSeedReviewDemo()
+                }
+                #endif
                 refreshPersonal()
                 refreshWordbook()
                 diagInfo = QingjianEngine.shared.diagnosticsText()
@@ -213,5 +242,158 @@ struct ContentView: View {
         let group = e.appGroupAvailable ? "App Group 可用" : "App Group 不可用（模拟器无签名构建）"
         let dir = e.learnDir ?? "（无，学习只在内存）"
         learnInfo = "\(group)\n学习目录：\(dir)"
+    }
+}
+
+
+/// 生词复习页：到期词排队，卡片先看中文、点卡片翻面看英文+音标，
+/// 再点认识/不认识推进间隔。不认识的本轮末尾再出现一次。
+/// 无到期词时明说，并给出下一批到期日（有的话）。不推送、不打卡。
+struct ReviewView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var queue: [QingjianEngine.WordbookEntry] = []
+    @State private var index = 0
+    @State private var flipped = false
+    @State private var knownCount = 0
+    @State private var unknownCount = 0
+    @State private var requeued: Set<String> = []
+    @State private var loaded = false
+    @State private var nextDueAt: Date?
+    @State private var totalCount = 0
+
+    private var current: QingjianEngine.WordbookEntry? {
+        index < queue.count ? queue[index] : nil
+    }
+
+    var body: some View {
+        VStack(spacing: 24) {
+            if !loaded {
+                ProgressView()
+            } else if queue.isEmpty {
+                emptyState
+            } else if let entry = current {
+                card(entry)
+            } else {
+                doneState
+            }
+        }
+        .padding()
+        .navigationTitle("生词复习")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            guard !loaded else { return }
+            queue = QingjianEngine.shared.wordbookDueEntries()
+            totalCount = QingjianEngine.shared.wordbookEntries().count
+            nextDueAt = QingjianEngine.shared.wordbookNextDueAt()
+            loaded = true
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Text(totalCount == 0 ? "生词本还是空的" : "今天没有到期的生词")
+                .font(.title3)
+                .accessibilityIdentifier("reviewEmpty")
+            Text(totalCount == 0
+                 ? "打字时长按候选，点☆收藏译词，收藏后 1 天到期，就能在这里复习。"
+                 : nextDueText)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var nextDueText: String {
+        guard let nextDueAt else { return "生词都复习完了，想起来再来翻翻。" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "M月d日"
+        return "下一批 \(f.string(from: nextDueAt)) 到期，到时想起来再翻，不用惦记。"
+    }
+
+    private func card(_ entry: QingjianEngine.WordbookEntry) -> some View {
+        VStack(spacing: 24) {
+            Text("第 \(index + 1) / \(queue.count) 个")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("reviewProgress")
+            Button {
+                withAnimation(.easeInOut(duration: 0.25)) { flipped.toggle() }
+            } label: {
+                VStack(spacing: 12) {
+                    Text(entry.chinese)
+                        .font(.largeTitle)
+                        .accessibilityIdentifier("reviewChinese")
+                    if flipped {
+                        Text(entry.english)
+                            .font(.title2)
+                            .accessibilityIdentifier("reviewEnglish")
+                        if !entry.ipa.isEmpty {
+                            Text(entry.ipa)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("reviewIpa")
+                        }
+                        if !entry.pos.isEmpty {
+                            Text(entry.pos)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("先想想英文，点卡片翻面")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 220)
+                .background(Color.secondary.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .rotation3DEffect(.degrees(flipped ? 360 : 0),
+                                  axis: (x: 0, y: 1, z: 0))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("reviewCard")
+            if flipped {
+                HStack(spacing: 16) {
+                    Button("不认识") { answer(entry, known: false) }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("reviewUnknown")
+                    Button("认识") { answer(entry, known: true) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("reviewKnown")
+                }
+            }
+        }
+    }
+
+    private var doneState: some View {
+        VStack(spacing: 12) {
+            Text("这一轮复习完了")
+                .font(.title3)
+                .accessibilityIdentifier("reviewDone")
+            Text("认识 \(knownCount) 个，不认识 \(unknownCount) 个。不认识的明天再看，认识的隔得更久再出现。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("返回") { dismiss() }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("reviewBack")
+        }
+    }
+
+    private func answer(_ entry: QingjianEngine.WordbookEntry, known: Bool) {
+        _ = QingjianEngine.shared.wordbookReview(
+            chinese: entry.chinese, english: entry.english, known: known)
+        if known {
+            knownCount += 1
+        } else {
+            unknownCount += 1
+            // 本轮末尾再出现一次（只回炉一次，不循环折磨）
+            if !requeued.contains(entry.id) {
+                requeued.insert(entry.id)
+                queue.append(entry)
+            }
+        }
+        flipped = false
+        index += 1
     }
 }
