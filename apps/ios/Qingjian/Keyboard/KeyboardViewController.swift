@@ -253,6 +253,9 @@ final class KeyboardViewController: UIInputViewController {
         stack.addArrangedSubview(header)
 
         for (senseIndex, sense) in detail.senses.enumerated() {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 6
             let b = UIButton(type: .system)
             var parts: [String] = []
             if !sense.pos.isEmpty { parts.append(sense.pos) }
@@ -268,7 +271,29 @@ final class KeyboardViewController: UIInputViewController {
             b.addAction(UIAction { [weak self] _ in
                 self?.tapGlossSense(index, sense: senseIndex)
             }, for: .touchUpInside)
-            stack.addArrangedSubview(b)
+            row.addArrangedSubview(b)
+
+            // 收藏到生词本：只落盘，不上屏、不动组句，面板也不关，
+            // 打字节奏不断。已收藏的显示实心星。
+            let star = UIButton(type: .system)
+            let collected = engine.wordbookContains(chinese: detail.word, english: sense.text)
+            star.setTitle(collected ? "★已收藏" : "☆收藏", for: .normal)
+            star.titleLabel?.font = .systemFont(ofSize: 14)
+            star.backgroundColor = .white
+            star.layer.cornerRadius = 6
+            star.widthAnchor.constraint(equalToConstant: 76).isActive = true
+            star.accessibilityIdentifier = "glossCollect_\(senseIndex)"
+            star.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                self.engine.wordbookAdd(
+                    chinese: detail.word, english: sense.text,
+                    ipa: sense.ipa, pos: sense.pos)
+                if self.engine.wordbookContains(chinese: detail.word, english: sense.text) {
+                    star.setTitle("★已收藏", for: .normal)
+                }
+            }, for: .touchUpInside)
+            row.addArrangedSubview(star)
+            stack.addArrangedSubview(row)
         }
         detailPanel = panel
     }

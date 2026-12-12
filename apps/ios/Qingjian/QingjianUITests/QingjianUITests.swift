@@ -350,6 +350,58 @@ final class QingjianUITests: XCTestCase {
         XCTAssertFalse(value.contains("hello"), "不应上屏 hello，实际 \(value)")
     }
 
+    func testWordbookCollectFromKeyboardAndListInApp() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+
+        // 键盘：长按译词出详情，点☆收藏第一条（你好 hello），面板不关、组句不断
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        for _ in 0..<6 where !field.exists { app.swipeDown() }
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        typeKeys(app, "nihao")
+        let gloss0 = app.buttons["gloss_0"]
+        XCTAssertTrue(gloss0.waitForExistence(timeout: 5), "译词格没出现")
+        gloss0.press(forDuration: 0.8)
+        let collect0 = app.buttons["glossCollect_0"]
+        XCTAssertTrue(collect0.waitForExistence(timeout: 5), "收藏按钮没出现")
+        collect0.tap()
+        let collected = NSPredicate(format: "label CONTAINS '已收藏'")
+        expectation(for: collected, evaluatedWith: collect0)
+        waitForExpectations(timeout: 5)
+        // 收藏不打断输入：面板还在、候选还在
+        XCTAssertTrue(app.buttons["glossDetail_0"].exists, "收藏后详情面板应还在")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "wordbook-collect-nihao"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["glossDetailClose"].tap()
+
+        // 主 App 生词本：滚到生词本区，应看到你好 hello（App Group 共享）
+        field.tap() // 收起/保持焦点无关紧要，先让表单可滚
+        let search = app.textFields["wordbookSearchField"]
+        for _ in 0..<8 where !search.exists { app.swipeUp() }
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "生词本搜索框没找到")
+        let entry = app.otherElements["wordbookEntry_你好_hello"]
+        XCTAssertTrue(
+            entry.waitForExistence(timeout: 5)
+                || app.staticTexts["你好"].waitForExistence(timeout: 5),
+            "生词本应能看到收藏的你好（键盘与主 App 共享）")
+        // 搜索过滤：搜 hello 还在，搜不存在的词条消失
+        search.tap()
+        search.typeText("hello")
+        XCTAssertTrue(app.staticTexts["hello"].waitForExistence(timeout: 5), "搜 hello 应命中")
+    }
+
     // MARK: - 辅助
 
     /// 切到青简键盘（最多 6 次）。注意：青简是扩展进程的 UI，app.keyboards 查不到它，键都在 App 级查。

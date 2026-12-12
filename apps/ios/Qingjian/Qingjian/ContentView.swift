@@ -14,6 +14,16 @@ struct ContentView: View {
     @State private var personalMessage = ""
     @State private var diagInfo = ""
     @State private var stressInfo = ""
+    @State private var wordbook: [QingjianEngine.WordbookEntry] = []
+    @State private var wordbookSearch = ""
+
+    private var wordbookFiltered: [QingjianEngine.WordbookEntry] {
+        let q = wordbookSearch.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return wordbook }
+        return wordbook.filter {
+            $0.chinese.contains(q) || $0.english.lowercased().contains(q.lowercased())
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -102,18 +112,66 @@ struct ContentView: View {
                         refreshPersonal()
                     }
                 }
+                Section("生词本") {
+                    Text("打字时长按候选，在释义旁点☆收藏，中文+英文+音标存这里，共 \(wordbook.count) 条，新收藏在最前。")
+                        .font(.footnote)
+                    TextField("搜中文或英文", text: $wordbookSearch)
+                        .accessibilityIdentifier("wordbookSearchField")
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    ForEach(wordbookFiltered) { entry in
+                        HStack {
+                            Text(entry.chinese)
+                            Spacer()
+                            VStack(alignment: .trailing) {
+                                Text(entry.english)
+                                if !entry.ipa.isEmpty {
+                                    Text(entry.ipa)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("wordbookEntry_\(entry.chinese)_\(entry.english)")
+                    }
+                    .onDelete { offsets in
+                        for i in offsets {
+                            let e = wordbookFiltered[i]
+                            QingjianEngine.shared.wordbookRemove(
+                                chinese: e.chinese, english: e.english)
+                        }
+                        refreshWordbook()
+                    }
+                    if !wordbook.isEmpty {
+                        ShareLink(
+                            item: QingjianEngine.shared.wordbookExportText(),
+                            subject: Text("青简生词本")
+                        ) {
+                            Text("导出文本")
+                        }
+                        .accessibilityIdentifier("wordbookExportButton")
+                    }
+                }
                 Section("启用键盘") {
                     Text("设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 青简；再回到这里点输入框，点地球仪键可切换回其他键盘。")
                         .font(.footnote)
                 }
             }
             .navigationTitle("青简")
-            .onAppear { refreshPersonal(); diagInfo = QingjianEngine.shared.diagnosticsText() }
+            .onAppear {
+                refreshPersonal()
+                refreshWordbook()
+                diagInfo = QingjianEngine.shared.diagnosticsText()
+            }
         }
     }
 
     private func refreshPersonal() {
         personal = QingjianEngine.shared.personalEntries()
+    }
+
+    private func refreshWordbook() {
+        wordbook = QingjianEngine.shared.wordbookEntries()
     }
 
     private func addPersonal() {

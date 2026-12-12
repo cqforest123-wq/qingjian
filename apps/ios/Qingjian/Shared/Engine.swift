@@ -227,6 +227,94 @@ final class QingjianEngine {
         return ok
     }
 
+    // MARK: - 生词本（键盘收藏译词，主 App 查看；文件与键盘共享）
+
+    /// 生词本一条：中文词、英文、音标、词性、收藏时间。
+    struct WordbookEntry: Identifiable {
+        var chinese: String
+        var english: String
+        var ipa: String
+        var pos: String
+        var savedAt: Date
+        var id: String { chinese + "\t" + english.lowercased() }
+    }
+
+    /// 生词本文件（学习目录下 `wordbook.tsv`，App Group 共享时
+    /// 键盘收藏、主 App 立刻看得到；拿不到学习目录时为 nil）。
+    var wordbookPath: String? {
+        learnDir.map { ($0 as NSString).appendingPathComponent("wordbook.tsv") }
+    }
+
+    /// 生词本全部条目，按收藏时间倒序（新收藏在最前）。
+    func wordbookEntries() -> [WordbookEntry] {
+        guard let path = wordbookPath,
+              let raw = try? String(contentsOfFile: path, encoding: .utf8)
+        else { return [] }
+        return raw.split(separator: "\n").compactMap { line -> WordbookEntry? in
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard f.count == 5, let epoch = Double(f[0]) else { return nil }
+            return WordbookEntry(
+                chinese: String(f[1]), english: String(f[2]),
+                ipa: String(f[3]), pos: String(f[4]),
+                savedAt: Date(timeIntervalSince1970: epoch))
+        }.sorted { $0.savedAt > $1.savedAt }
+    }
+
+    func wordbookContains(chinese: String, english: String) -> Bool {
+        wordbookEntries().contains {
+            $0.chinese == chinese && $0.english.lowercased() == english.lowercased()
+        }
+    }
+
+    /// 收藏一条。已在生词本里（中文+英文相同，英文不分大小写）不重复加，
+    /// 返回 false；新加成功返回 true。落盘失败也返回 false 且不留半截文件。
+    @discardableResult
+    func wordbookAdd(chinese: String, english: String, ipa: String, pos: String) -> Bool {
+        let chinese = chinese.trimmingCharacters(in: .whitespaces)
+        let english = english.trimmingCharacters(in: .whitespaces)
+        guard !chinese.isEmpty, !english.isEmpty,
+              !wordbookContains(chinese: chinese, english: english)
+        else { return false }
+        var entries = wordbookEntries()
+        entries.append(WordbookEntry(
+            chinese: chinese, english: english, ipa: ipa, pos: pos, savedAt: Date()))
+        return wordbookSave(entries)
+    }
+
+    /// 生词本删一条并落盘。
+    @discardableResult
+    func wordbookRemove(chinese: String, english: String) -> Bool {
+        let entries = wordbookEntries().filter {
+            !($0.chinese == chinese && $0.english.lowercased() == english.lowercased())
+        }
+        return wordbookSave(entries)
+    }
+
+    private func wordbookSave(_ entries: [WordbookEntry]) -> Bool {
+        guard let path = wordbookPath else { return false }
+        let clean = { (s: String) in
+            s.replacingOccurrences(of: "\t", with: " ")
+                .replacingOccurrences(of: "\n", with: " ")
+        }
+        let text = entries.map {
+            [String($0.savedAt.timeIntervalSince1970), clean($0.chinese),
+             clean($0.english), clean($0.ipa), clean($0.pos)].joined(separator: "\t")
+        }.joined(separator: "\n") + (entries.isEmpty ? "" : "\n")
+        do {
+            try text.write(toFile: path, atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// 生词本导出文本：一行一条「中文 英文 音标」，按收藏时间倒序。
+    func wordbookExportText() -> String {
+        wordbookEntries().map { e in
+            [e.chinese, e.english, e.ipa].filter { !$0.isEmpty }.joined(separator: "  ")
+        }.joined(separator: "\n")
+    }
+
     @discardableResult
     func push(_ ch: Character) -> Bool {
         guard let state, let scalar = ch.unicodeScalars.first else { return false }
