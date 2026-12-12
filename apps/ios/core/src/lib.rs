@@ -14,23 +14,38 @@
 //! 译词（0.2.0）：候选旁显示英文释义（`qj_candidate_gloss`），点译词
 //! 上屏英文（`qj_select_gloss`，走引擎 `commit_translation`，学习与拼音
 //! 消耗和选中文候选一致）。`qj_set_gloss_enabled` 开关，默认开。
+//!
+//! 译词二期（0.3.0）：长按候选看全部释义（最多两条，带词性与英文音标，
+//! `qj_candidate_gloss_detail` / `qj_select_gloss_sense`；音标来自随包
+//! `english-ipa.qj`，`qj_load_pronunciations` 装入，mmap）；个人词库
+//! （`qj_load_glossary_layered` 把用户自加词条叠在随包表上、优先显示，
+//! 主 App 用 `qj_personal_*` 增删查，键盘出现时 `qj_reload_personal_glossary`
+//! 重读文件）。
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::path::Path;
 use std::ptr;
 
+use std::collections::HashSet;
+
 use bamboo_slip::FontLibrary;
-use qingjian_core::{Candidate, Engine, Language};
-use qingjian_dictionary::Dictionary;
+use qingjian_core::{Candidate, Engine, Language, Sense, Translation};
+use qingjian_dictionary::{Dictionary, WordList};
 use qingjian_learning::FrequencyLearner;
 use qingjian_lm::BigramModel;
-use qingjian_translate::Glossary;
+use qingjian_translate::{Glossary, LayeredTranslator, PersonalGlossary};
 
 pub struct State {
     engine: Engine,
     /// 译词开关（默认开）。关时不 annotate，候选不带译文。
     gloss_enabled: bool,
+    /// 随包译词表路径（重读个人词库时重建分层译者用）。
+    glossary_path: Option<String>,
+    /// 个人词库文件路径（App Group 共享目录里的 `user-glossary-en.tsv`）。
+    personal_path: Option<String>,
+    /// 个人词库里现有的词（详情面板标「个人词库」用，装载/重读时刷新）。
+    personal_words: HashSet<String>,
     candidates: Vec<Candidate>,
     preedit: String,
     /// 光标在拼音行（`preedit`）里的字符下标（见 `Query::marked_cursor`）。
@@ -130,6 +145,9 @@ fn create(
     let mut state = State {
         engine,
         gloss_enabled: true,
+        glossary_path: None,
+        personal_path: None,
+        personal_words: HashSet::new(),
         candidates: Vec::new(),
         preedit: String::new(),
         cursor: 0,
@@ -396,6 +414,36 @@ pub extern "C" fn qj_last_commit(state: *mut State, buf: *mut c_char, buf_len: u
 }
 
 
+/// 按当前记录的路径（重）装译者：有个人词库路径就分层（个人优先），
+/// 没有就只装随包表。随包表打不开返回 0 且不动现有译者。
+fn install_translator(state: &mut State) -> u8 {
+    let Some(path) = state.glossary_path.clone() else {
+        return 0;
+    };
+    let Ok(glossary) = Glossary::from_path(Language::English, Path::new(&path)) else {
+        return 0;
+    };
+    match &state.personal_path {
+        Some(personal_path) => {
+            let personal = PersonalGlossary::open(Language::English, personal_path);
+            state.personal_words = personal
+                .entries()
+                .iter()
+                .map(|(word, _)| (*word).to_owned())
+                .collect();
+            state
+                .engine
+                .set_translator(Box::new(LayeredTranslator::new(glossary, personal)));
+        }
+        None => {
+            state.personal_words.clear();
+            state.engine.set_translator(Box::new(glossary));
+        }
+    }
+    state.refresh();
+    1
+}
+
 /// 装英文译词表（`glossary-en.qj`，mmap 零拷贝）。建引擎后调一次；
 /// 成功返回 1，文件打不开返回 0（译词只是没有，不影响打字）。
 #[unsafe(no_mangle)]
@@ -406,9 +454,59 @@ pub extern "C" fn qj_load_glossary(state: *mut State, glossary_path: *const c_ch
     let Some(path) = cstr_to_string(glossary_path) else {
         return 0;
     };
-    match Glossary::from_path(Language::English, Path::new(&path)) {
-        Ok(glossary) => {
-            state.engine.set_translator(Box::new(glossary));
+    state.glossary_path = Some(path);
+    state.personal_path = None;
+    install_translator(state)
+}
+
+/// 装英文译词表 + 个人词库：个人词条（用户自加，`user-glossary-en.tsv`）
+/// 叠在随包表上面、优先显示。个人文件不存在就从空开始（主 App 增词时建）。
+/// 成功返回 1，随包表打不开返回 0。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_load_glossary_layered(
+    state: *mut State,
+    glossary_path: *const c_char,
+    personal_path: *const c_char,
+) -> u8 {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let Some(path) = cstr_to_string(glossary_path) else {
+        return 0;
+    };
+    state.glossary_path = Some(path);
+    state.personal_path = cstr_to_string(personal_path).filter(|p| !p.is_empty());
+    install_translator(state)
+}
+
+/// 重读个人词库文件（主 App 改完，键盘每次出现时调）。没装过分层译词
+/// 或随包表打不开返回 0。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_reload_personal_glossary(state: *mut State) -> u8 {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    if state.personal_path.is_none() {
+        return 0;
+    }
+    install_translator(state)
+}
+
+/// 装英文音标表（`english-ipa.qj`，mmap），并打开译词音标显示：
+/// 长按候选的详情里，单条英文词释义带 `/həˈloʊ/` 这样的音标。
+/// 成功返回 1，文件打不开返回 0（只是没音标，不影响译词）。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_load_pronunciations(state: *mut State, ipa_path: *const c_char) -> u8 {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let Some(path) = cstr_to_string(ipa_path) else {
+        return 0;
+    };
+    match WordList::pronunciations_from_path(Path::new(&path)) {
+        Ok(table) => {
+            state.engine.set_english_pronunciations(Some(table));
+            state.engine.set_show_english_pronunciation(true);
             state.refresh();
             1
         }
@@ -466,6 +564,136 @@ pub extern "C" fn qj_select_gloss(state: *mut State, index: usize) -> u8 {
     state.refresh();
     state.last_commit = commit;
     1
+}
+
+/// 第 `index` 个候选的全部释义详情（长按候选的详情面板用）。
+/// 格式：第一行 `候选词\t个人词库标记(0/1)`，之后每条释义一行
+/// `词性缩写\t英文译文\t音标`（没有的字段留空；最多两条）。
+/// 没译词返回空串。`buf` 为空时只返回需要的字节数。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_candidate_gloss_detail(
+    state: *mut State,
+    index: usize,
+    buf: *mut c_char,
+    buf_len: usize,
+) -> usize {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let Some(candidate) = state.candidates.get(index) else {
+        return copy_out("", buf, buf_len);
+    };
+    let Some(translation) = &candidate.translation else {
+        return copy_out("", buf, buf_len);
+    };
+    let mut out = format!(
+        "{}\t{}",
+        candidate.text,
+        u8::from(state.personal_words.contains(&candidate.text))
+    );
+    for sense in translation.senses() {
+        out.push('\n');
+        out.push_str(sense.part_of_speech.map_or("", |pos| pos.abbreviation()));
+        out.push('\t');
+        out.push_str(&sense.text);
+        out.push('\t');
+        out.push_str(sense.pronunciation.as_deref().unwrap_or(""));
+    }
+    copy_out(&out, buf, buf_len)
+}
+
+/// 点详情面板里的第 `sense` 条释义上屏英文（0 是第一条）。
+/// 返回 1 表示有上屏文字（读 `qj_last_commit`）；没有这条释义返回 0 且不动组合。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_select_gloss_sense(state: *mut State, index: usize, sense: usize) -> u8 {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let Some(candidate) = state.candidates.get(index).cloned() else {
+        return 0;
+    };
+    let Some(commit) = state.engine.commit_translation(&candidate, sense) else {
+        return 0;
+    };
+    state.refresh();
+    state.last_commit = commit;
+    1
+}
+
+/// 个人词库全部条目（主 App 列表用）：每行 `中文词\t英文译文`，按中文词排序；
+/// 文件不存在返回空串。`buf` 为空时只返回需要的字节数。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_personal_list(
+    personal_path: *const c_char,
+    buf: *mut c_char,
+    buf_len: usize,
+) -> usize {
+    let Some(path) = cstr_to_string(personal_path) else {
+        return 0;
+    };
+    let personal = PersonalGlossary::open(Language::English, &path);
+    let mut out = String::new();
+    for (word, translation) in personal.entries() {
+        if let Some(sense) = translation.senses().first() {
+            if !out.is_empty() {
+                out.push('\n');
+            }
+            out.push_str(word);
+            out.push('\t');
+            out.push_str(&sense.text);
+        }
+    }
+    copy_out(&out, buf, buf_len)
+}
+
+/// 个人词库加/改一条（同词覆盖），立即落盘。中文或英文为空返回 0，
+/// 落盘失败返回 0，成功返回 1。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_personal_set(
+    personal_path: *const c_char,
+    word: *const c_char,
+    english: *const c_char,
+) -> u8 {
+    let (Some(path), Some(word), Some(english)) = (
+        cstr_to_string(personal_path),
+        cstr_to_string(word),
+        cstr_to_string(english),
+    ) else {
+        return 0;
+    };
+    let word = word.trim();
+    let english = english.trim();
+    if word.is_empty() || english.is_empty() {
+        return 0;
+    }
+    let mut personal = PersonalGlossary::open(Language::English, &path);
+    personal.insert(
+        word,
+        Translation::new(
+            Language::English,
+            vec![Sense {
+                part_of_speech: None,
+                text: english.to_owned(),
+                reading: None,
+                pronunciation: None,
+                fresh: false,
+            }],
+        ),
+    );
+    u8::from(personal.save().is_ok())
+}
+
+/// 个人词库删一条，立即落盘。删到了返回 1，没这条或落盘失败返回 0。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_personal_remove(personal_path: *const c_char, word: *const c_char) -> u8 {
+    let (Some(path), Some(word)) = (cstr_to_string(personal_path), cstr_to_string(word)) else {
+        return 0;
+    };
+    let mut personal = PersonalGlossary::open(Language::English, &path);
+    if !personal.remove(word.trim()) {
+        return 0;
+    }
+    u8::from(personal.save().is_ok())
 }
 
 /// iOS 字体自检：在当前进程里建 `FontLibrary::system("zh-CN")`，

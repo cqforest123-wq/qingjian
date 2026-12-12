@@ -15,6 +15,13 @@ final class QingjianEngine {
     private(set) var appGroupAvailable = false
     /// 英文译词表是否装上（glossary-en.qj，mmap）。
     private(set) var glossLoaded = false
+    /// 英文音标表是否装上（english-ipa.qj，mmap）。
+    private(set) var ipaLoaded = false
+    /// 个人词库文件（学习目录下 `user-glossary-en.tsv`，App Group 共享时
+    /// 主 App 与键盘看同一份；拿不到学习目录时为 nil，个人词库不可用）。
+    var personalGlossaryPath: String? {
+        learnDir.map { ($0 as NSString).appendingPathComponent("user-glossary-en.tsv") }
+    }
 
     /// 译词开关（默认开）。存 App Group 共享 defaults，主 App 改、键盘读；
     /// App Group 不可用时退回本进程 standard（两进程不共享）。
@@ -48,7 +55,14 @@ final class QingjianEngine {
         ready = state != nil
         if !ready { lastError = "qj_create 失败" }
         if let state, let gloss = Self.dataPath(name: "glossary-en") {
-            glossLoaded = qj_load_glossary(state, gloss) != 0
+            if let personal = personalGlossaryPath {
+                glossLoaded = qj_load_glossary_layered(state, gloss, personal) != 0
+            } else {
+                glossLoaded = qj_load_glossary(state, gloss) != 0
+            }
+        }
+        if let state, let ipa = Self.dataPath(name: "english-ipa") {
+            ipaLoaded = qj_load_pronunciations(state, ipa) != 0
         }
         applyGlossPref()
     }
@@ -57,6 +71,12 @@ final class QingjianEngine {
     func applyGlossPref() {
         guard let state else { return }
         qj_set_gloss_enabled(state, Self.glossEnabledPref ? 1 : 0)
+    }
+
+    /// 重读个人词库文件（主 App 增删后，键盘每次出现时调）。
+    func reloadPersonalGlossary() {
+        guard let state else { return }
+        _ = qj_reload_personal_glossary(state)
     }
 
     deinit {
@@ -137,6 +157,70 @@ final class QingjianEngine {
         return lastCommit
     }
 
+    /// 一条释义详情（长按候选的详情面板用）。
+    struct GlossSense {
+        var pos: String
+        var text: String
+        var ipa: String
+    }
+
+    /// 候选的全部释义详情：候选词、是否个人词条、释义列表（最多两条）。
+    /// 没译词返回 nil。
+    func glossDetail(_ index: Int) -> (word: String, isPersonal: Bool, senses: [GlossSense])? {
+        guard let state else { return nil }
+        let raw = readString { qj_candidate_gloss_detail(state, index, $0, $1) }
+        let lines = raw.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count >= 2 else { return nil }
+        let head = lines[0].split(separator: "\t", omittingEmptySubsequences: false)
+        guard head.count == 2 else { return nil }
+        let senses = lines.dropFirst().map { line -> GlossSense in
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+            return GlossSense(
+                pos: f.count > 0 ? String(f[0]) : "",
+                text: f.count > 1 ? String(f[1]) : "",
+                ipa: f.count > 2 ? String(f[2]) : "")
+        }
+        return (String(head[0]), head[1] == "1", senses)
+    }
+
+    /// 点详情面板第 `sense` 条释义上屏英文。返回上屏文字（nil 表示没这条）。
+    func selectGlossSense(_ index: Int, sense: Int) -> String? {
+        guard let state else { return nil }
+        guard qj_select_gloss_sense(state, index, sense) != 0 else { return nil }
+        return lastCommit
+    }
+
+    // MARK: - 个人词库（主 App 增删查，文件与键盘共享）
+
+    /// 个人词库全部条目（中文词、英文译文），按中文词排序。
+    func personalEntries() -> [(word: String, english: String)] {
+        guard let path = personalGlossaryPath else { return [] }
+        let raw = readString { qj_personal_list(path, $0, $1) }
+        return raw.split(separator: "\n").compactMap { line in
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard f.count == 2 else { return nil }
+            return (String(f[0]), String(f[1]))
+        }
+    }
+
+    /// 个人词库加/改一条并落盘，同时让本进程引擎重读。
+    @discardableResult
+    func personalSet(word: String, english: String) -> Bool {
+        guard let path = personalGlossaryPath else { return false }
+        let ok = qj_personal_set(path, word, english) != 0
+        if ok { reloadPersonalGlossary() }
+        return ok
+    }
+
+    /// 个人词库删一条并落盘，同时让本进程引擎重读。
+    @discardableResult
+    func personalRemove(word: String) -> Bool {
+        guard let path = personalGlossaryPath else { return false }
+        let ok = qj_personal_remove(path, word) != 0
+        if ok { reloadPersonalGlossary() }
+        return ok
+    }
+
     @discardableResult
     func push(_ ch: Character) -> Bool {
         guard let state, let scalar = ch.unicodeScalars.first else { return false }
@@ -209,6 +293,21 @@ final class QingjianEngine {
         guard let raw = qj_font_self_test() else { return "error: null" }
         defer { qj_free_string(raw) }
         return String(cString: raw)
+    }
+
+    /// 本进程 phys_footprint（MB，TASK_VM_INFO）。自检看内存量级用：
+    /// 数据文件走 mmap，只算摸过的页，footprint 应远小于数据文件总大小。
+    static func physFootprintMB() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(
+            MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) { ptr in
+            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), intPtr, &count)
+            }
+        }
+        guard kr == KERN_SUCCESS else { return -1 }
+        return Double(info.phys_footprint) / 1_048_576
     }
 
     private func readString(_ get: (UnsafeMutablePointer<CChar>?, Int) -> Int) -> String {

@@ -11,6 +11,8 @@ final class QingjianUITests: XCTestCase {
     /// 只验容器 App 进程内的 FFI：字体自检 + nihao 候选/上屏（不依赖系统键盘）。
     func testSelfTestInApp() throws {
         let app = XCUIApplication()
+        // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
+        app.terminate()
         app.launch()
         app.buttons["selfTestButton"].tap()
         let fonts = app.staticTexts["selfTestResult"]
@@ -29,6 +31,8 @@ final class QingjianUITests: XCTestCase {
     /// 模拟器无签名构建预期 App Group 不可用、退回本进程 Application Support。
     func testLearnDirInfoInApp() throws {
         let app = XCUIApplication()
+        // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
+        app.terminate()
         app.launch()
         app.buttons["learnInfoButton"].tap()
         let info = app.staticTexts["learnInfoResult"]
@@ -40,6 +44,8 @@ final class QingjianUITests: XCTestCase {
 
     func testKeyboardEndToEnd() throws {
         let app = XCUIApplication()
+        // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
+        app.terminate()
         app.launch()
         // 先确认 App 进程内引擎是好的，再去验真键盘
         app.buttons["selfTestButton"].tap()
@@ -82,6 +88,8 @@ final class QingjianUITests: XCTestCase {
     /// P2：整句 + 简拼 + 纠错 + 光标 caret，都在真键盘上走一遍。
     func testP2SentenceJianpinCorrection() throws {
         let app = XCUIApplication()
+        // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
+        app.terminate()
         app.launch()
         let enableProgress = enableKeyboardInSettings()
         XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
@@ -134,6 +142,8 @@ final class QingjianUITests: XCTestCase {
     /// P2：长按退格删一整个音节（0.6 秒，刚够触发长按、不触发重复）。
     func testP2LongPressBackspace() throws {
         let app = XCUIApplication()
+        // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
+        app.terminate()
         app.launch()
         let enableProgress = enableKeyboardInSettings()
         XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
@@ -164,6 +174,8 @@ final class QingjianUITests: XCTestCase {
     /// P2：连续打字压力（30 分钟的模拟器代用：10 轮整句 + 简拼，验键盘不崩、不切回系统键盘）。
     func testP2StressTyping() throws {
         let app = XCUIApplication()
+        // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
+        app.terminate()
         app.launch()
         let enableProgress = enableKeyboardInSettings()
         XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
@@ -199,6 +211,8 @@ final class QingjianUITests: XCTestCase {
     /// 0.2.0：译词显示 + 点译词上屏英文 + 中英切换 + 123 + Shift 大写。
     func testGlossEnglishNumbersShift() throws {
         let app = XCUIApplication()
+        // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
+        app.terminate()
         app.launch()
         let enableProgress = enableKeyboardInSettings()
         XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
@@ -257,6 +271,61 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(app.buttons["key_n"].waitForExistence(timeout: 5))
         typeKeys(app, "nihao")
         XCTAssertEqual(app.buttons["candidate_0"].label, "你好", "切回中文应能继续拼音")
+    }
+
+    func testGlossDetailSecondSenseAndPersonal() throws {
+        let app = XCUIApplication()
+        // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
+        app.terminate()
+        app.launch()
+
+        // 个人词库：主 App 添加一条，列表里能看到（在 Form 下方，先滚出来）
+        let wordField = app.textFields["personalWordField"]
+        for _ in 0..<6 where !wordField.exists { app.swipeUp() }
+        XCTAssertTrue(wordField.waitForExistence(timeout: 10), "个人词库中文框没找到")
+        wordField.tap()
+        wordField.typeText("青简")
+        let englishField = app.textFields["personalEnglishField"]
+        englishField.tap()
+        englishField.typeText("Qingjian")
+        app.buttons["personalAddButton"].tap()
+        XCTAssertTrue(
+            app.otherElements["personalEntry_青简"].waitForExistence(timeout: 5)
+                || app.staticTexts["青简"].waitForExistence(timeout: 5),
+            "个人词条应出现在列表里")
+
+        // 键盘：长按译词出详情面板，第二释义 hi 带音标，点它上屏 hi
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        for _ in 0..<6 where !field.exists { app.swipeDown() }
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        typeKeys(app, "nihao")
+        let gloss0 = app.buttons["gloss_0"]
+        XCTAssertTrue(gloss0.waitForExistence(timeout: 5), "译词格没出现")
+        gloss0.press(forDuration: 0.8)
+        let sense0 = app.buttons["glossDetail_0"]
+        XCTAssertTrue(sense0.waitForExistence(timeout: 5), "详情面板第一条没出现")
+        XCTAssertTrue(sense0.label.contains("hello"), "第一条应含 hello，实际 \(sense0.label)")
+        XCTAssertTrue(sense0.label.contains("/h"), "第一条应带音标，实际 \(sense0.label)")
+        let sense1 = app.buttons["glossDetail_1"]
+        XCTAssertTrue(sense1.waitForExistence(timeout: 5), "详情面板第二条没出现")
+        XCTAssertTrue(sense1.label.contains("hi"), "第二条应含 hi，实际 \(sense1.label)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "gloss-detail-nihao"
+        shot.lifetime = .keepAlways
+        add(shot)
+        sense1.tap()
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value.contains("hi"), "点第二释义应上屏 hi，实际 \(value)")
+        XCTAssertFalse(value.contains("hello"), "不应上屏 hello，实际 \(value)")
     }
 
     // MARK: - 辅助

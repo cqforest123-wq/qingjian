@@ -20,6 +20,8 @@ final class KeyboardViewController: UIInputViewController {
     private var preeditLabel: UILabel!
     private var backspaceTimer: Timer?
     private var didLongPressBackspace = false
+    /// 长按候选的释义详情面板（全部释义+词性+音标，点一条上屏那条英文）。
+    private var detailPanel: UIView?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -29,14 +31,19 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        // 主 App 里改的译词开关，键盘出现时同步。
+        // 主 App 里改的译词开关与个人词库，键盘出现时同步。
         engine.applyGlossPref()
+        engine.reloadPersonalGlossary()
+        // 扩展进程常驻：上次收起时没上屏的组句是残留，清掉再开始，
+        // 不然切 App 回来拼音接着上次的、拼出重复词。
+        engine.reset()
         updateUI()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         engine.flush()
+        hideGlossDetail()
     }
 
     // MARK: - UI 骨架
@@ -160,7 +167,12 @@ final class KeyboardViewController: UIInputViewController {
         cand.titleLabel?.minimumScaleFactor = 0.6
         cand.setTitleColor(.label, for: .normal)
         cand.accessibilityIdentifier = "candidate_\(i)"
+        cand.tag = i
         cand.addAction(UIAction { [weak self] _ in self?.tapCandidate(i) }, for: .touchUpInside)
+        let candLP = UILongPressGestureRecognizer(
+            target: self, action: #selector(candidateLongPress(_:)))
+        candLP.minimumPressDuration = 0.45
+        cand.addGestureRecognizer(candLP)
         candidateButtons.append(cand)
         stack.addArrangedSubview(cand)
 
@@ -171,11 +183,108 @@ final class KeyboardViewController: UIInputViewController {
         gloss.titleLabel?.lineBreakMode = .byTruncatingTail
         gloss.setTitleColor(.secondaryLabel, for: .normal)
         gloss.accessibilityIdentifier = "gloss_\(i)"
+        gloss.tag = i
         gloss.heightAnchor.constraint(equalToConstant: 17).isActive = true
         gloss.addAction(UIAction { [weak self] _ in self?.tapGloss(i) }, for: .touchUpInside)
+        let glossLP = UILongPressGestureRecognizer(
+            target: self, action: #selector(candidateLongPress(_:)))
+        glossLP.minimumPressDuration = 0.45
+        gloss.addGestureRecognizer(glossLP)
         glossButtons.append(gloss)
         stack.addArrangedSubview(gloss)
         return cell
+    }
+
+    // MARK: - 长按候选：释义详情面板
+
+    @objc private func candidateLongPress(_ g: UILongPressGestureRecognizer) {
+        guard g.state == .began, mode == .chinese,
+            let button = g.view as? UIButton
+        else { return }
+        showGlossDetail(button.tag)
+    }
+
+    /// 详情面板盖在候选栏下方：标题（候选词，个人词条有标记）+
+    /// 每条释义一行按钮（词性 英文 音标），点一条上屏那条英文。
+    private func showGlossDetail(_ index: Int) {
+        hideGlossDetail()
+        guard let detail = engine.glossDetail(index) else { return }
+        let panel = UIView()
+        panel.backgroundColor = .systemGray6
+        panel.layer.cornerRadius = 8
+        panel.layer.borderWidth = 1
+        panel.layer.borderColor = UIColor.systemGray3.cgColor
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        panel.accessibilityIdentifier = "glossDetailPanel"
+        view.addSubview(panel)
+        NSLayoutConstraint.activate([
+            panel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
+            panel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
+            panel.topAnchor.constraint(equalTo: view.topAnchor, constant: 56),
+        ])
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 8),
+            stack.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -8),
+            stack.topAnchor.constraint(equalTo: panel.topAnchor, constant: 6),
+            stack.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -6),
+        ])
+
+        let header = UIStackView()
+        header.axis = .horizontal
+        let title = UILabel()
+        title.text = detail.isPersonal ? "\(detail.word)（个人词库）" : detail.word
+        title.font = .systemFont(ofSize: 15, weight: .semibold)
+        title.accessibilityIdentifier = "glossDetailTitle"
+        header.addArrangedSubview(title)
+        let close = UIButton(type: .system)
+        close.setTitle("关闭", for: .normal)
+        close.titleLabel?.font = .systemFont(ofSize: 14)
+        close.accessibilityIdentifier = "glossDetailClose"
+        close.addAction(UIAction { [weak self] _ in self?.hideGlossDetail() }, for: .touchUpInside)
+        header.addArrangedSubview(close)
+        stack.addArrangedSubview(header)
+
+        for (senseIndex, sense) in detail.senses.enumerated() {
+            let b = UIButton(type: .system)
+            var parts: [String] = []
+            if !sense.pos.isEmpty { parts.append(sense.pos) }
+            parts.append(sense.text)
+            if !sense.ipa.isEmpty { parts.append(sense.ipa) }
+            b.setTitle(parts.joined(separator: "  "), for: .normal)
+            b.titleLabel?.font = .systemFont(ofSize: 16)
+            b.contentHorizontalAlignment = .leading
+            b.backgroundColor = .white
+            b.layer.cornerRadius = 6
+            b.heightAnchor.constraint(equalToConstant: 38).isActive = true
+            b.accessibilityIdentifier = "glossDetail_\(senseIndex)"
+            b.addAction(UIAction { [weak self] _ in
+                self?.tapGlossSense(index, sense: senseIndex)
+            }, for: .touchUpInside)
+            stack.addArrangedSubview(b)
+        }
+        detailPanel = panel
+    }
+
+    private func hideGlossDetail() {
+        detailPanel?.removeFromSuperview()
+        detailPanel = nil
+    }
+
+    private func tapGlossSense(_ index: Int, sense: Int) {
+        hideGlossDetail()
+        guard mode == .chinese, let committed = engine.selectGlossSense(index, sense: sense)
+        else { return }
+        if !committed.isEmpty {
+            textDocumentProxy.insertText(committed)
+            engine.flush()
+        }
+        updateUI()
     }
 
     // MARK: - 键行
@@ -491,6 +600,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateUI() {
         guard preeditLabel != nil else { return }
+        // 候选变了，旧详情面板不再对应当前候选，收起（长按新候选再打开）。
+        hideGlossDetail()
         preeditLabel.text = mode == .chinese ? preeditDisplay() : ""
         let cands = mode == .chinese ? engine.candidates : []
         let glosses = mode == .chinese ? engine.candidateGlosses : []

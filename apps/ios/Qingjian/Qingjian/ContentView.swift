@@ -8,6 +8,10 @@ struct ContentView: View {
     @State private var engineTest = ""
     @State private var learnInfo = ""
     @State private var glossEnabled = QingjianEngine.glossEnabledPref
+    @State private var personal: [(word: String, english: String)] = []
+    @State private var newWord = ""
+    @State private var newEnglish = ""
+    @State private var personalMessage = ""
 
     var body: some View {
         NavigationStack {
@@ -42,8 +46,43 @@ struct ContentView: View {
                             QingjianEngine.glossEnabledPref = on
                             QingjianEngine.shared.applyGlossPref()
                         }
-                    Text("打拼音时候选下显示英文释义，点英文可直接上屏英文单词。")
+                    Text("打拼音时候选下显示英文释义，点英文可直接上屏英文单词。长按候选可看全部释义和音标。")
                         .font(.footnote)
+                }
+                Section("个人词库") {
+                    Text("自己加的中文→英文，候选译词优先显示你的。加完切回键盘即生效。")
+                        .font(.footnote)
+                    HStack {
+                        TextField("中文词", text: $newWord)
+                            .accessibilityIdentifier("personalWordField")
+                            .autocorrectionDisabled()
+                        TextField("英文", text: $newEnglish)
+                            .accessibilityIdentifier("personalEnglishField")
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button("添加") { addPersonal() }
+                            .accessibilityIdentifier("personalAddButton")
+                    }
+                    if !personalMessage.isEmpty {
+                        Text(personalMessage)
+                            .font(.footnote)
+                            .accessibilityIdentifier("personalMessage")
+                    }
+                    ForEach(personal, id: \.word) { entry in
+                        HStack {
+                            Text(entry.word)
+                            Spacer()
+                            Text(entry.english)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityIdentifier("personalEntry_\(entry.word)")
+                    }
+                    .onDelete { offsets in
+                        for i in offsets {
+                            QingjianEngine.shared.personalRemove(word: personal[i].word)
+                        }
+                        refreshPersonal()
+                    }
                 }
                 Section("启用键盘") {
                     Text("设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 青简；再回到这里点输入框，点地球仪键可切换回其他键盘。")
@@ -51,6 +90,28 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("青简")
+            .onAppear { refreshPersonal() }
+        }
+    }
+
+    private func refreshPersonal() {
+        personal = QingjianEngine.shared.personalEntries()
+    }
+
+    private func addPersonal() {
+        let word = newWord.trimmingCharacters(in: .whitespaces)
+        let english = newEnglish.trimmingCharacters(in: .whitespaces)
+        guard !word.isEmpty, !english.isEmpty else {
+            personalMessage = "中文词和英文都要填。"
+            return
+        }
+        if QingjianEngine.shared.personalSet(word: word, english: english) {
+            personalMessage = "已加：\(word) → \(english)"
+            newWord = ""
+            newEnglish = ""
+            refreshPersonal()
+        } else {
+            personalMessage = "没存上：个人词库文件不可写（App Group 不可用时键盘与主 App 不共享）。"
         }
     }
 
@@ -66,7 +127,8 @@ struct ContentView: View {
         let cands = e.candidates
         let gloss = e.candidateGlosses.first ?? ""
         let commit = e.select(0) ?? ""
-        engineTest = "preedit=\(preedit) candidates=\(cands.joined(separator: ",")) gloss=\(gloss) commit=\(commit)"
+        let footprint = String(format: "%.1f", QingjianEngine.physFootprintMB())
+        engineTest = "preedit=\(preedit) candidates=\(cands.joined(separator: ",")) gloss=\(gloss) commit=\(commit) ipaLoaded=\(e.ipaLoaded) physFootprintMB=\(footprint)"
         e.reset()
     }
 

@@ -74,6 +74,25 @@ impl PersonalGlossary {
         self.dirty = true;
     }
 
+    /// 删一条；删到了返回 true 并标脏，`save` 时落盘。
+    pub fn remove(&mut self, word: &str) -> bool {
+        let removed = self.entries.remove(word).is_some();
+        if removed {
+            self.dirty = true;
+        }
+        removed
+    }
+
+    /// 全部条目，按词排序（设置页列表用）。
+    pub fn entries(&self) -> Vec<(&str, &Translation)> {
+        let mut words: Vec<&String> = self.entries.keys().collect();
+        words.sort();
+        words
+            .into_iter()
+            .map(|w| (w.as_str(), &self.entries[w]))
+            .collect()
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -210,5 +229,18 @@ mod tests {
             "開発する"
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn remove_and_entries_sorted() {
+        let mut glossary = PersonalGlossary::in_memory(Language::English);
+        glossary.insert("你好", translation(Language::English, None, "hey", None));
+        glossary.insert("开发", translation(Language::English, None, "build", None));
+        let words: Vec<&str> = glossary.entries().iter().map(|(w, _)| *w).collect();
+        assert_eq!(words, ["你好", "开发"]);
+        assert!(glossary.remove("你好"));
+        assert!(!glossary.remove("你好"));
+        assert_eq!(glossary.len(), 1);
+        assert!(glossary.translate("你好").is_none());
     }
 }

@@ -116,3 +116,74 @@ fn gloss_toggle_off_hides_gloss() {
     assert_eq!(qj_select_gloss(st, 0), 0, "关译词后点译词不应上屏");
     qj_destroy(st);
 }
+
+#[test]
+fn gloss_detail_second_sense_ipa_and_select() {
+    let st = open();
+    let gloss = CString::new("/Volumes/1T/qingjian/apps/ios/data/glossary-en.qj").unwrap();
+    assert_eq!(qj_load_glossary(st, gloss.as_ptr()), 1);
+    let ipa = CString::new("/Volumes/1T/qingjian/data/generated/english-ipa.qj").unwrap();
+    assert_eq!(qj_load_pronunciations(st, ipa.as_ptr()), 1, "音标表应能加载");
+    push_str(st, "nihao");
+    assert_eq!(read_string(|b, n| qj_candidate(st, 0, b, n)), "你好");
+    let detail = read_string(|b, n| qj_candidate_gloss_detail(st, 0, b, n));
+    let lines: Vec<&str> = detail.lines().collect();
+    assert_eq!(lines.len(), 3, "应有标题行+两条释义，实际 {detail}");
+    assert_eq!(lines[0], "你好\t0");
+    assert!(lines[1].contains("hello"), "第一条应是 hello，实际 {}", lines[1]);
+    assert!(lines[1].contains("/həˈloʊ/"), "第一条应带音标，实际 {}", lines[1]);
+    assert!(lines[2].contains("hi"), "第二条应是 hi，实际 {}", lines[2]);
+    // 选第二条释义上屏 hi
+    assert_eq!(qj_select_gloss_sense(st, 0, 1), 1);
+    let commit = read_string(|b, n| qj_last_commit(st, b, n));
+    assert!(commit.contains("hi"), "选第二释义应上屏 hi，实际 {commit}");
+    assert!(!commit.contains("hello"), "不应上屏 hello，实际 {commit}");
+    qj_destroy(st);
+}
+
+#[test]
+fn personal_glossary_priority_crud_and_reload() {
+    let dir = std::env::temp_dir().join(format!("qingjian-ios-personal-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let personal_path = dir.join("user-glossary-en.tsv");
+    let personal = CString::new(personal_path.to_str().unwrap()).unwrap();
+
+    // 主 App 侧增词：你好 -> hey（覆盖随包 hello），空值拒绝
+    let word = CString::new("你好").unwrap();
+    let english = CString::new("hey").unwrap();
+    assert_eq!(qj_personal_set(personal.as_ptr(), word.as_ptr(), english.as_ptr()), 1);
+    let empty = CString::new("").unwrap();
+    assert_eq!(qj_personal_set(personal.as_ptr(), word.as_ptr(), empty.as_ptr()), 0);
+    let list = read_string(|b, n| qj_personal_list(personal.as_ptr(), b, n));
+    assert_eq!(list, "你好\they");
+
+    // 键盘侧分层装载：个人词条优先
+    let st = open();
+    let gloss = CString::new("/Volumes/1T/qingjian/apps/ios/data/glossary-en.qj").unwrap();
+    assert_eq!(
+        qj_load_glossary_layered(st, gloss.as_ptr(), personal.as_ptr()),
+        1
+    );
+    push_str(st, "nihao");
+    let g = read_string(|b, n| qj_candidate_gloss(st, 0, b, n));
+    assert_eq!(g, "hey", "个人词条应优先于随包 hello，实际 {g}");
+    let detail = read_string(|b, n| qj_candidate_gloss_detail(st, 0, b, n));
+    assert!(detail.starts_with("你好\t1"), "详情应标个人词库，实际 {detail}");
+
+    // 主 App 改词后键盘重读生效
+    let english2 = CString::new("hiya").unwrap();
+    assert_eq!(qj_personal_set(personal.as_ptr(), word.as_ptr(), english2.as_ptr()), 1);
+    assert_eq!(qj_reload_personal_glossary(st), 1);
+    let g = read_string(|b, n| qj_candidate_gloss(st, 0, b, n));
+    assert_eq!(g, "hiya", "重读后应显示新个人译词，实际 {g}");
+
+    // 删除后重读回到随包译词
+    assert_eq!(qj_personal_remove(personal.as_ptr(), word.as_ptr()), 1);
+    assert_eq!(qj_personal_remove(personal.as_ptr(), word.as_ptr()), 0);
+    assert_eq!(qj_reload_personal_glossary(st), 1);
+    let g = read_string(|b, n| qj_candidate_gloss(st, 0, b, n));
+    assert!(g.contains("hello"), "删个人词条后应回到 hello，实际 {g}");
+
+    qj_destroy(st);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

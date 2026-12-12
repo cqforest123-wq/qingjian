@@ -27,9 +27,17 @@ size_t qj_candidate_count(void *state);
 size_t qj_candidate(void *state, size_t index, char *buf, size_t buf_len);
 size_t qj_last_commit(void *state, char *buf, size_t buf_len);
 uint8_t qj_load_glossary(void *state, const char *glossary_path);
+uint8_t qj_load_glossary_layered(void *state, const char *glossary_path, const char *personal_path);
+uint8_t qj_reload_personal_glossary(void *state);
+uint8_t qj_load_pronunciations(void *state, const char *ipa_path);
 void qj_set_gloss_enabled(void *state, uint8_t enabled);
 size_t qj_candidate_gloss(void *state, size_t index, char *buf, size_t buf_len);
 uint8_t qj_select_gloss(void *state, size_t index);
+size_t qj_candidate_gloss_detail(void *state, size_t index, char *buf, size_t buf_len);
+uint8_t qj_select_gloss_sense(void *state, size_t index, size_t sense);
+size_t qj_personal_list(const char *personal_path, char *buf, size_t buf_len);
+uint8_t qj_personal_set(const char *personal_path, const char *word, const char *english);
+uint8_t qj_personal_remove(const char *personal_path, const char *word);
 char *qj_font_self_test(void);
 void qj_free_string(char *p);
 

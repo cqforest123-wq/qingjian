@@ -1,4 +1,4 @@
-# 青简 iOS 版 · 0.2.0 译词 + 中英/数字符号
+# 青简 iOS 版 · 0.3.0 译词二期（第二释义/音标/个人词库）
 
 容器 App + 键盘扩展 + Rust 静态库（C ABI），26 键键盘。P2 拼音核心
 （全拼/简拼/整句/纠错/学习/退格/光标）已完成；0.2.0 接入译词
@@ -6,6 +6,13 @@
 123 数字页、符号页、Shift 大写（中文模式 Shift 切英文大写）与 App 图标。
 译词表 `glossary-en.qj`（15 MB）与词库/语言模型同走 mmap 零拷贝，
 只算被摸过的页。
+
+0.3.0 译词二期：长按候选出详情面板，全部释义（词库最多两条，样本
+常用词约 28% 有第二条）带词性与英文音标，点哪条上屏哪条英文；音标
+来自随包 `english-ipa.qj`（4.4 MB，mmap，单条英文词才标）。个人词库：
+主 App 增删中文→英文词条，存 App Group 学习目录 `user-glossary-en.tsv`
+（引擎 `PersonalGlossary`/`LayeredTranslator`，个人优先于随包表），
+键盘每次出现重读。键盘收起时清未上屏组句，避免扩展常驻拼出重复词。
 
 ## 目录
 
@@ -16,7 +23,7 @@
 - `Qingjian/QingjianUITests/` — UI 测试（模拟器验收）
 - `core/` — Rust FFI crate `qingjian-ios`（`crate-type = staticlib`）
 - `core/tests/p2_core.rs` — P2 host 测试（真数据，全拼/简拼/整句/纠错/学习/光标）
-- `data/` — A 档数据：`dict.qj`（15 MB）+ `lm-top8.qj`（8.1 MB）+ `glossary-en.qj`（15 MB 译词表）
+- `data/` — A 档数据：`dict.qj`（15 MB）+ `lm-top8.qj`（8.1 MB）+ `glossary-en.qj`（15 MB 译词表）+ `english-ipa.qj`（4.4 MB 音标表）
 - `prebuilt/sim/` — 预编好的模拟器静态库（Xcode 链接用；有 cargo 时预构建脚本会重编）
 - `scripts/build-rust-sim.sh` — Xcode 预构建脚本
 
