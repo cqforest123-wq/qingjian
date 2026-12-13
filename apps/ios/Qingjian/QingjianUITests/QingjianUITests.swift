@@ -8,25 +8,49 @@ final class QingjianUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication,
+                                     maxSwipes: Int = 12) -> Bool {
+        if element.exists && element.isHittable { return true }
+        for _ in 0..<maxSwipes {
+            app.swipeUp()
+            if element.exists && element.isHittable { return true }
+        }
+        for _ in 0..<maxSwipes {
+            app.swipeDown()
+            if element.exists && element.isHittable { return true }
+        }
+        return false
+    }
+
     func testWordbookStatisticsAndExportEntry() throws {
         let app = XCUIApplication()
         app.terminate()
         app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
         app.launch()
         let statsLink = app.buttons["wordbookStatisticsLink"]
-        for _ in 0..<8 where !statsLink.exists { app.swipeUp() }
-        XCTAssertTrue(statsLink.waitForExistence(timeout: 10), "复习统计入口应存在")
-        XCTAssertTrue(app.buttons["wordbookExportButton"].exists, "有生词时应显示导出入口")
+        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应存在且可点击")
+        let exportButton = app.buttons["wordbookExportButton"]
+        XCTAssertTrue(scrollUntilHittable(exportButton, in: app), "导出入口应可见")
+        XCTAssertTrue(exportButton.exists, "有生词时应显示导出入口")
+        XCTAssertTrue(exportButton.isHittable, "导出入口应可点击")
+        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应存在且可点击")
         statsLink.tap()
 
         let total = app.staticTexts["wordbookStatsTotal"]
-        XCTAssertTrue(total.waitForExistence(timeout: 5))
-        let due = Int(app.staticTexts["wordbookStatsDue"].label) ?? -1
-        let notDue = Int(app.staticTexts["wordbookStatsNotDue"].label) ?? -1
-        let stageCounts = (0..<4).map {
-            Int(app.staticTexts["wordbookStatsStage\($0)"].label) ?? -1
-        }
+        XCTAssertTrue(scrollUntilHittable(total, in: app), "总数应可见")
         let totalCount = Int(total.label) ?? -1
+        let dueElement = app.staticTexts["wordbookStatsDue"]
+        XCTAssertTrue(scrollUntilHittable(dueElement, in: app), "到期数应可见")
+        let due = Int(dueElement.label) ?? -1
+        let notDueElement = app.staticTexts["wordbookStatsNotDue"]
+        XCTAssertTrue(scrollUntilHittable(notDueElement, in: app), "未到期数应可见")
+        let notDue = Int(notDueElement.label) ?? -1
+        let stageElements = (0..<4).map { app.staticTexts["wordbookStatsStage\($0)"] }
+        var stageCounts: [Int] = []
+        for (index, element) in stageElements.enumerated() {
+            XCTAssertTrue(scrollUntilHittable(element, in: app), "第\(index)档位数字应可见")
+            stageCounts.append(Int(element.label) ?? -1)
+        }
         XCTAssertGreaterThan(totalCount, 0, "种子生词应计入总数")
         XCTAssertEqual(due + notDue, totalCount, "到期与未到期之和必须等于总数")
         XCTAssertEqual(stageCounts.reduce(0, +), totalCount, "各档位之和必须等于总数")
@@ -36,13 +60,40 @@ final class QingjianUITests: XCTestCase {
         add(shot)
     }
 
+    func testDailyWordAndFootprintCounterSurviveRelaunch() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let displayed = app.staticTexts["dailyWordChinese"]
+        XCTAssertTrue(displayed.waitForExistence(timeout: 10), "每日一词卡片应显示词条内容")
+        let sameDayWord = displayed.label
+        app.buttons["查看词条"].tap()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+        let lookupCount = app.staticTexts["footprintLookups"]
+        XCTAssertTrue(lookupCount.waitForExistence(timeout: 5))
+        let afterTap = Int(lookupCount.label) ?? 0
+        XCTAssertGreaterThan(afterTap, 0)
+        app.terminate()
+        app.launch()
+        XCTAssertEqual(app.staticTexts["dailyWordChinese"].label, sameDayWord,
+                       "同日重启后每日一词应保持一致")
+        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+        XCTAssertEqual(Int(app.staticTexts["footprintLookups"].label) ?? 0, afterTap,
+                       "学习足迹应在重启后保留")
+    }
+
     /// 只验容器 App 进程内的 FFI：字体自检 + nihao 候选/上屏（不依赖系统键盘）。
     func testSelfTestInApp() throws {
         let app = XCUIApplication()
         // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
         app.terminate()
         app.launch()
-        app.buttons["selfTestButton"].tap()
+        let selfTestButton = app.buttons["selfTestButton"]
+        XCTAssertTrue(scrollUntilHittable(selfTestButton, in: app), "字体自检入口应存在且可点击")
+        selfTestButton.tap()
         let fonts = app.staticTexts["selfTestResult"]
         XCTAssertTrue(fonts.waitForExistence(timeout: 10), "selfTestResult 没出现")
         let fontPred = NSPredicate(format: "label CONTAINS %@", "pingfang=1")
@@ -62,16 +113,19 @@ final class QingjianUITests: XCTestCase {
         let app = XCUIApplication()
         app.terminate()
         app.launch()
-        app.buttons["diagButton"].tap()
+        let diagButton = app.buttons["diagButton"]
+        XCTAssertTrue(scrollUntilHittable(diagButton, in: app), "诊断入口应存在且可点击")
+        diagButton.tap()
         let diag = app.staticTexts["diagResult"]
-        XCTAssertTrue(diag.waitForExistence(timeout: 10), "diagResult 没出现")
+        XCTAssertTrue(scrollUntilHittable(diag, in: app), "diagResult 没出现")
         XCTAssertTrue(diag.label.contains("physFootprintMB"), "诊断应含 footprint：\(diag.label)")
         XCTAssertTrue(diag.label.contains("个人词库"), "诊断应含个人词库：\(diag.label)")
         XCTAssertTrue(diag.label.contains("mmap"), "诊断应含数据文件：\(diag.label)")
-        for _ in 0..<5 where !app.buttons["stressButton"].exists { app.swipeUp() }
-        app.buttons["stressButton"].tap()
+        let stressButton = app.buttons["stressButton"]
+        XCTAssertTrue(scrollUntilHittable(stressButton, in: app), "压力测试入口应存在且可点击")
+        stressButton.tap()
         let stress = app.staticTexts["stressResult"]
-        XCTAssertTrue(stress.waitForExistence(timeout: 10), "stressResult 没出现")
+        XCTAssertTrue(scrollUntilHittable(stress, in: app), "stressResult 没出现")
         let pred = NSPredicate(format: "label CONTAINS %@", "stressDone iterations=500")
         expectation(for: pred, evaluatedWith: stress, handler: nil)
         waitForExpectations(timeout: 60)
@@ -83,8 +137,9 @@ final class QingjianUITests: XCTestCase {
         // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
         app.terminate()
         app.launch()
-        for _ in 0..<5 where !app.buttons["learnInfoButton"].exists { app.swipeUp() }
-        app.buttons["learnInfoButton"].tap()
+        let learnInfoButton = app.buttons["learnInfoButton"]
+        XCTAssertTrue(scrollUntilHittable(learnInfoButton, in: app), "学习目录入口应存在且可点击")
+        learnInfoButton.tap()
         let info = app.staticTexts["learnInfoResult"]
         XCTAssertTrue(info.waitForExistence(timeout: 10), "learnInfoResult 没出现")
         let label = info.label
@@ -98,7 +153,9 @@ final class QingjianUITests: XCTestCase {
         app.terminate()
         app.launch()
         // 先确认 App 进程内引擎是好的，再去验真键盘
-        app.buttons["selfTestButton"].tap()
+        let selfTestButton = app.buttons["selfTestButton"]
+        XCTAssertTrue(scrollUntilHittable(selfTestButton, in: app), "字体自检入口应存在且可点击")
+        selfTestButton.tap()
         let engine = app.staticTexts["engineResult"]
         XCTAssertTrue(engine.waitForExistence(timeout: 10))
         let pred = NSPredicate(format: "label CONTAINS %@", "commit=你好")
@@ -643,9 +700,8 @@ final class QingjianUITests: XCTestCase {
         let word = "管理页\(stamp)"
         let english = "manage\(stamp)"
 
-        for _ in 0..<8 where !app.buttons["personalManageLink"].exists { app.swipeUp() }
         let link = app.buttons["personalManageLink"]
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "个人词库管理入口没出现")
+        XCTAssertTrue(scrollUntilHittable(link, in: app), "个人词库管理入口应存在且可点击")
         link.tap()
 
         let wordField = app.textFields["manageWordField"]

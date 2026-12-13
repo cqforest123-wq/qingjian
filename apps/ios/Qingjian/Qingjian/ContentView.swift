@@ -24,6 +24,7 @@ struct ContentView: View {
     @State private var wordbook: [QingjianEngine.WordbookEntry] = []
     @State private var wordbookSearch = ""
     @State private var exportText = ""
+    @State private var dailyWord: QingjianEngine.DailyWord?
 
     private var wordbookDueCount: Int {
         wordbook.filter { $0.isDue() }.count
@@ -40,6 +41,33 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("每日一词") {
+                    if let dailyWord {
+                        Text(dailyWord.chinese).font(.title3.weight(.semibold)).accessibilityIdentifier("dailyWordChinese")
+                        HStack {
+                            Text(dailyWord.english)
+                            if !dailyWord.ipa.isEmpty { Text(dailyWord.ipa).foregroundStyle(.secondary) }
+                        }
+                        if !dailyWord.pos.isEmpty { Text(dailyWord.pos).font(.footnote).foregroundStyle(.secondary) }
+                        if !dailyWord.exampleTarget.isEmpty {
+                            Text(dailyWord.exampleTarget + (dailyWord.exampleSource.isEmpty ? "" : "\n\(dailyWord.exampleSource)"))
+                                .font(.footnote)
+                        }
+                        HStack {
+                            Button("查看词条") {
+                                QingjianEngine.shared.recordFootprint(.lookup)
+                            }
+                            Spacer()
+                            Button(QingjianEngine.shared.wordbookContains(chinese: dailyWord.chinese, english: dailyWord.english) ? "已收藏" : "收藏") {
+                                _ = QingjianEngine.shared.wordbookAdd(chinese: dailyWord.chinese, english: dailyWord.english,
+                                                                      ipa: dailyWord.ipa, pos: dailyWord.pos)
+                                refreshWordbook()
+                            }
+                        }
+                    } else {
+                        Text("暂时没有可显示的词条")
+                    }
+                }
                 Section("调试输入框") {
                     TextField("点这里，用青简键盘打字", text: $text)
                         .accessibilityIdentifier("debugField")
@@ -250,6 +278,7 @@ struct ContentView: View {
 
     private func refreshWordbook() {
         wordbook = QingjianEngine.shared.wordbookEntries()
+        dailyWord = QingjianEngine.shared.dailyWord()
     }
 
     private func prepareExport(_ format: QingjianEngine.WordbookExportFormat) {
@@ -301,6 +330,7 @@ struct ContentView: View {
 struct WordbookStatisticsView: View {
     @State private var entries: [QingjianEngine.WordbookEntry] = []
     @State private var now = Date()
+    @State private var footprint = QingjianEngine.LearningFootprint()
 
     private var stats: QingjianEngine.WordbookStatistics {
         QingjianEngine.wordbookStatistics(entries, now: now)
@@ -324,6 +354,26 @@ struct WordbookStatisticsView: View {
                         .accessibilityIdentifier("wordbookStatsNextDue")
                 }
             }
+            Section("学习足迹") {
+                Text("查词数只统计主 App 内主动查看词条的次数；键盘扩展中的长按查词不计入。收藏与复习统计主 App 和键盘可达的成功写入动作。无推送、无连续打卡。")
+                    .font(.footnote)
+                valueRow("查词次数", value: footprint.lookups, id: "footprintLookups")
+                valueRow("收藏次数", value: footprint.saves, id: "footprintSaves")
+                valueRow("复习次数", value: footprint.reviews, id: "footprintReviews")
+            }
+            Section("最近 7 天") {
+                ForEach(Array(Self.lastSevenDays(now: now).enumerated()), id: \.offset) { item in
+                    let day = item.element
+                    let counts = footprint.daily[day.key] ?? QingjianEngine.LearningFootprint.Day()
+                    HStack {
+                        Text(day.label)
+                        Spacer()
+                        Text("查词 \(counts.lookups) · 收藏 \(counts.saves) · 复习 \(counts.reviews)")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
             Section("掌握分布") {
                 ForEach(QingjianEngine.reviewIntervalsDays.indices, id: \.self) { stage in
                     valueRow("档位 \(stage)（间隔 \(QingjianEngine.reviewIntervalsDays[stage]) 天）",
@@ -337,6 +387,7 @@ struct WordbookStatisticsView: View {
         .onAppear {
             now = Date()
             entries = QingjianEngine.shared.wordbookEntries()
+            footprint = QingjianEngine.shared.footprint()
         }
     }
 
@@ -353,6 +404,19 @@ struct WordbookStatisticsView: View {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "yyyy年M月d日 HH:mm"
         return formatter.string(from: date)
+    }
+
+    private static func lastSevenDays(now: Date) -> [(key: String, label: String)] {
+        let calendar = Calendar.current
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return (0..<7).compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: offset - 6, to: now) else {
+                return nil
+            }
+            return (QingjianEngine.footprintDayKey(date), formatter.string(from: date))
+        }
     }
 }
 

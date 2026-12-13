@@ -223,6 +223,30 @@ impl Glossary {
         self.len() == 0
     }
 
+    /// 按词条字节序返回释义表内容，供确定性本地选词使用。
+    pub fn entries(&self) -> Vec<(&str, Translation)> {
+        let mut entries = self.all_entries();
+        entries.sort_by(|a, b| a.0.cmp(b.0));
+        entries
+    }
+
+    /// 按词条字节序读取一项；映射表本身已按此顺序存放。
+    pub fn entry_at(&self, index: usize) -> Option<(&str, Translation)> {
+        match &self.storage {
+            Storage::Mapped { entries, .. } => {
+                let id = u32::try_from(index).ok()?;
+                Some((self.mapped_word(id)?, self.mapped_translation(id)?))
+                    .filter(|_| index < entries.len())
+            }
+            Storage::Owned(map) => {
+                let mut words: Vec<&str> = map.keys().map(String::as_str).collect();
+                words.sort_unstable();
+                let word = *words.get(index)?;
+                Some((word, map.get(word)?.clone()))
+            }
+        }
+    }
+
     /// 映射表里第 `id` 个词。
     fn mapped_word(&self, id: u32) -> Option<&str> {
         let Storage::Mapped { text, entries, .. } = &self.storage else {

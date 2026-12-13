@@ -233,3 +233,17 @@ fn personal_glossary_priority_crud_and_reload() {
     qj_destroy(st);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn daily_glossary_entry_is_deterministic_and_indexed() {
+    let glossary = CString::new("/Volumes/1T/qingjian/apps/ios/data/glossary-en.qj").unwrap();
+    let ipa = CString::new("/Volumes/1T/qingjian/apps/ios/data/english-ipa.qj").unwrap();
+    let examples = CString::new("/Volumes/1T/qingjian/apps/ios/data/examples-en.qj").unwrap();
+    let get = |index| read_string(|b, n| {
+        qj_daily_glossary_entry(glossary.as_ptr(), ipa.as_ptr(), examples.as_ptr(), index, b, n)
+    });
+    let first = get(1234);
+    assert_eq!(first, get(1234), "相同索引必须返回相同词条");
+    assert_ne!(first, get(1235), "相邻日期索引应轮换到下一词条");
+    assert_eq!(first.split('\t').count(), 6, "词条应包含释义与可选音标、例句字段");
+}

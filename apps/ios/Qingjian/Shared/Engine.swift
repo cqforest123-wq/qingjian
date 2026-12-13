@@ -19,6 +19,110 @@ final class QingjianEngine {
     private(set) var ipaLoaded = false
     /// 例句表是否装上（examples-en.qj，mmap，Tatoeba 中英例句对）。
     private(set) var examplesLoaded = false
+
+    struct LearningFootprint: Codable {
+        var lookups = 0
+        var saves = 0
+        var reviews = 0
+        var daily: [String: Day] = [:]
+
+        struct Day: Codable {
+            var lookups = 0
+            var saves = 0
+            var reviews = 0
+        }
+    }
+
+    private var footprintPath: String? {
+        learnDir.map { ($0 as NSString).appendingPathComponent("learning-footprint.json") }
+    }
+
+    func footprint() -> LearningFootprint {
+        guard let path = footprintPath,
+              let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
+              let value = try? JSONDecoder().decode(LearningFootprint.self, from: data)
+        else { return LearningFootprint() }
+        return value
+    }
+
+    enum FootprintAction { case lookup, save, review }
+
+    func recordFootprint(_ action: FootprintAction, now: Date = Date()) {
+        var value = footprint()
+        let key = Self.footprintDayKey(now)
+        var counts = value.daily[key] ?? LearningFootprint.Day()
+        switch action {
+        case .lookup:
+            value.lookups += 1
+            counts.lookups += 1
+        case .save:
+            value.saves += 1
+            counts.saves += 1
+        case .review:
+            value.reviews += 1
+            counts.reviews += 1
+        }
+        value.daily[key] = counts
+        saveFootprint(value)
+    }
+
+    private func saveFootprint(_ value: LearningFootprint) {
+        guard let path = footprintPath,
+              let data = try? JSONEncoder().encode(value) else { return }
+        try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
+    }
+
+    static func footprintDayKey(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    struct DailyWord {
+        var chinese: String
+        var english: String
+        var pos: String
+        var ipa: String
+        var exampleTarget: String
+        var exampleSource: String
+    }
+
+    static func dailyWordIndex(date: Date, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        let day = Int(floor(date.timeIntervalSince1970 / 86_400))
+        return ((day % count) + count) % count
+    }
+
+    static func dailyWordbookCandidates(_ entries: [WordbookEntry], date: Date) -> [WordbookEntry] {
+        let preferred = entries.filter { $0.reviewStage == 0 || $0.isDue(now: date) }
+        return preferred.isEmpty ? entries : preferred
+    }
+
+    func dailyWord(date: Date = Date()) -> DailyWord? {
+        let entries = wordbookEntries()
+        let source = Self.dailyWordbookCandidates(entries, date: date)
+        if !source.isEmpty {
+            let index = Self.dailyWordIndex(date: date, count: source.count)
+            let entry = source[index]
+            let example = wordbookExample(chinese: entry.chinese, english: entry.english)
+            return DailyWord(chinese: entry.chinese, english: entry.english, pos: entry.pos,
+                             ipa: entry.ipa, exampleTarget: example.english, exampleSource: example.chinese)
+        }
+        guard let state,
+              let glossary = Self.dataPath(name: "glossary-en"),
+              let ipa = Self.dataPath(name: "english-ipa"),
+              let examples = Self.dataPath(name: "examples-en") else { return nil }
+        let index = max(0, Int(floor(date.timeIntervalSince1970 / 86_400)))
+        let raw = glossary.withCString { gp in ipa.withCString { ip in examples.withCString { ep in
+            readString { qj_daily_glossary_entry(gp, ip, ep, index, $0, $1) }
+        } } }
+        let fields = raw.split(separator: "\t", omittingEmptySubsequences: false)
+        guard fields.count == 6 else { return nil }
+        return DailyWord(chinese: String(fields[0]), english: String(fields[1]), pos: String(fields[2]),
+                         ipa: String(fields[3]), exampleTarget: String(fields[4]), exampleSource: String(fields[5]))
+    }
     /// 学习语言（译词目标语）。原版支持英/日/西/越/德，iOS 目前只带
     /// 英文词库；日语词库数据未备（仓库里只有 37 行样例，无 glossary-ja.qj），
     /// 先把结构预留：偏好、词库文件名、个人词库与生词本都按语言分开，
@@ -430,7 +534,9 @@ final class QingjianEngine {
         var entries = wordbookEntries()
         entries.append(WordbookEntry(
             chinese: chinese, english: english, ipa: ipa, pos: pos, savedAt: Date()))
-        return wordbookSave(entries)
+        let saved = wordbookSave(entries)
+        if saved { recordFootprint(.save) }
+        return saved
     }
 
     /// 生词本删一条并落盘。
@@ -491,7 +597,9 @@ final class QingjianEngine {
         }
         let days = Self.reviewIntervalsDays[entries[i].reviewStage]
         entries[i].nextReviewAt = now.addingTimeInterval(Double(days) * 86400)
-        return wordbookSave(entries) ? entries[i] : nil
+        guard wordbookSave(entries) else { return nil }
+        recordFootprint(.review, now: now)
+        return entries[i]
     }
 
     /// UI 测试种子（仅 Debug 主 App 在环境变量开关下调用）：一条已到期、

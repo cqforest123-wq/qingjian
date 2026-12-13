@@ -38,6 +38,48 @@ use qingjian_learning::{FrequencyLearner, VocabularyBook};
 use qingjian_lm::BigramModel;
 use qingjian_translate::{Glossary, LayeredTranslator, PersonalGlossary};
 
+/// 按词库词条排序索引返回每日一词数据；同一词库与索引结果固定。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_daily_glossary_entry(
+    glossary_path: *const c_char,
+    ipa_path: *const c_char,
+    examples_path: *const c_char,
+    index: usize,
+    buf: *mut c_char,
+    buf_len: usize,
+) -> usize {
+    let Some(glossary_path) = cstr_to_string(glossary_path) else {
+        return 0;
+    };
+    let Ok(glossary) = Glossary::from_path(Language::English, &glossary_path) else {
+        return 0;
+    };
+    let count = glossary.len();
+    let Some((word, translation)) = glossary.entry_at(index % count.max(1)) else {
+        return 0;
+    };
+    let Some(sense) = translation.senses().first() else {
+        return 0;
+    };
+    let ipa = cstr_to_string(ipa_path)
+        .and_then(|p| WordList::pronunciations_from_path(p).ok())
+        .and_then(|list| list.pronunciation(&sense.text).map(str::to_owned))
+        .unwrap_or_default();
+    let example = cstr_to_string(examples_path)
+        .and_then(|p| WordList::examples_from_path(p).ok())
+        .and_then(|list| {
+            list.example(word, &sense.text)
+                .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        });
+    let (target, source) = example.unwrap_or_default();
+    let pos = sense.part_of_speech.map_or("", |p| p.abbreviation());
+    copy_out(
+        &format!("{word}\t{}\t{}\t{ipa}\t{target}\t{source}", sense.text, pos),
+        buf,
+        buf_len,
+    )
+}
+
 pub struct State {
     engine: Engine,
     /// 译词开关（默认开）。关时不 annotate，候选不带译文。
@@ -107,7 +149,10 @@ fn cstr_to_string(p: *const c_char) -> Option<String> {
     if p.is_null() {
         return None;
     }
-    unsafe { CStr::from_ptr(p) }.to_str().ok().map(|s| s.to_owned())
+    unsafe { CStr::from_ptr(p) }
+        .to_str()
+        .ok()
+        .map(|s| s.to_owned())
 }
 
 fn state_mut(p: &*mut State) -> Option<&mut State> {
@@ -127,11 +172,7 @@ fn load_learner(dir: &str) -> FrequencyLearner {
     }
 }
 
-fn create(
-    dict_path: &str,
-    lm_path: Option<&str>,
-    learn_dir: Option<&str>,
-) -> *mut State {
+fn create(dict_path: &str, lm_path: Option<&str>, learn_dir: Option<&str>) -> *mut State {
     let dictionary = match Dictionary::from_path(Path::new(dict_path)) {
         Ok(d) => d,
         Err(_) => return ptr::null_mut(),
@@ -423,7 +464,6 @@ pub extern "C" fn qj_last_commit(state: *mut State, buf: *mut c_char, buf_len: u
     };
     copy_out(&state.last_commit.clone(), buf, buf_len)
 }
-
 
 /// 按当前记录的路径（重）装译者：有个人词库路径就分层（个人优先），
 /// 没有就只装随包表。随包表打不开返回 0 且不动现有译者。
