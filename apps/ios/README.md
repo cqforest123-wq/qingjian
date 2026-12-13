@@ -1,4 +1,4 @@
-# 青简 iOS 版 · 0.3.10 学习足迹统计
+# 青简 iOS 版 · 0.3.11 键盘外观
 
 容器 App + 键盘扩展 + Rust 静态库（C ABI），26 键键盘。P2 拼音核心
 （全拼/简拼/整句/纠错/学习/退格/光标）已完成；0.2.0 接入译词
@@ -34,12 +34,18 @@ Tatoeba 例句、收藏日期与复习信息；导出保留 CC BY 2.0 FR 署名�
 只计主 App 内主动查看每日一词；键盘扩展内长按候选查词不计入。收藏与复习统计成功
 写入的动作。数据仅本地保存，无推送、无连续打卡。
 
+0.3.11 新增键盘外观设置：主题可跟随系统、浅色或深色，按键高度为 42 / 48 / 54 pt，
+按键间距为 1 / 2 / 4 pt。设置写入 App Group `group.com.predestina.qingjian` 的共享
+UserDefaults，键名为 `keyboardTheme`、`keyboardHeight`、`keyboardSpacing`。主 App 提供实时
+预览；键盘每次出现时读取。共享容器不可用或偏好无法写入时使用跟随系统、标准高度、标准间距，
+主 App 会显示保存失败提示。
+
 ## 目录
 
 - `Qingjian/` — Xcode 工程（`xcodegen generate` 生成，不要手改 `.xcodeproj`）
 - `Qingjian/Qingjian/` — 容器 App（最小功能：数据说明、自检、调试输入框、学习目录查看）
 - `Qingjian/Keyboard/` — 键盘扩展（26 键 + 候选条 + 光标键 + 地球仪键 + 长按删音节）
-- `Qingjian/Shared/` — App 与扩展共用的 Swift 封装 + C ABI 头文件
+- `Qingjian/Shared/` — App 与扩展共用的 Swift 封装、键盘主题/尺寸定义 + C ABI 头文件
 - `Qingjian/QingjianUITests/` — UI 测试（模拟器验收）
 - `core/` — Rust FFI crate `qingjian-ios`（`crate-type = staticlib`）
 - `core/tests/p2_core.rs` — P2 host 测试（真数据，全拼/简拼/整句/纠错/学习/光标）

@@ -22,6 +22,29 @@ final class QingjianUITests: XCTestCase {
         return false
     }
 
+    private func scrollUntilVisible(_ element: XCUIElement, in app: XCUIApplication,
+                                    maxSwipes: Int = 12) -> Bool {
+        let window = app.windows.firstMatch
+        func isVisibleInWindow() -> Bool {
+            guard element.exists, window.exists else { return false }
+            return window.frame.contains(element.frame)
+        }
+        if isVisibleInWindow() { return true }
+        for _ in 0..<maxSwipes {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            if isVisibleInWindow() { return true }
+        }
+        for _ in 0..<maxSwipes {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            if isVisibleInWindow() { return true }
+        }
+        return false
+    }
+
     func testWordbookStatisticsAndExportEntry() throws {
         let app = XCUIApplication()
         app.terminate()
@@ -83,6 +106,79 @@ final class QingjianUITests: XCTestCase {
         statsLink.tap()
         XCTAssertEqual(Int(app.staticTexts["footprintLookups"].label) ?? 0, afterTap,
                        "学习足迹应在重启后保留")
+    }
+
+    func testKeyboardAppearanceOptionsPersistAfterRelaunch() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+
+        let theme = app.buttons["keyboardThemePicker"]
+        let height = app.buttons["keyboardHeightPicker"]
+        let spacing = app.buttons["keyboardSpacingPicker"]
+        XCTAssertTrue(scrollUntilHittable(theme, in: app), "主题设置应滚动到屏内并可操作")
+        choosePickerOption("浅色", from: theme, in: app)
+        XCTAssertTrue(scrollUntilHittable(theme, in: app))
+        choosePickerOption("跟随系统", from: theme, in: app)
+        XCTAssertTrue(scrollUntilHittable(theme, in: app))
+        choosePickerOption("深色", from: theme, in: app)
+
+        XCTAssertTrue(scrollUntilHittable(height, in: app), "按键高度设置应滚动到屏内并可操作")
+        choosePickerOption("紧凑", from: height, in: app)
+        XCTAssertTrue(scrollUntilHittable(height, in: app))
+        choosePickerOption("标准", from: height, in: app)
+        XCTAssertTrue(scrollUntilHittable(height, in: app))
+        choosePickerOption("舒适", from: height, in: app)
+
+        XCTAssertTrue(scrollUntilHittable(spacing, in: app), "按键间距设置应滚动到屏内并可操作")
+        choosePickerOption("紧凑", from: spacing, in: app)
+        XCTAssertTrue(scrollUntilHittable(spacing, in: app))
+        choosePickerOption("标准", from: spacing, in: app)
+        XCTAssertTrue(scrollUntilHittable(spacing, in: app))
+        choosePickerOption("宽松", from: spacing, in: app)
+
+        let preview = app.descendants(matching: .any).matching(identifier: "keyboardAppearancePreview").firstMatch
+        XCTAssertTrue(scrollUntilVisible(preview, in: app),
+                      "外观预览应在屏内")
+        let status = app.staticTexts["keyboardAppearanceSaveStatus"]
+        XCTAssertTrue(scrollUntilHittable(status, in: app), "保存状态应在屏内")
+        let didSave = status.label.hasPrefix("已保存")
+        if !didSave {
+            XCTAssertTrue(status.label.contains("保存失败"), "共享容器不可用时 UI 应明确提示")
+        }
+        app.terminate()
+        app.launch()
+
+        let relaunchedTheme = app.buttons["keyboardThemePicker"]
+        XCTAssertTrue(scrollUntilHittable(relaunchedTheme, in: app))
+        XCTAssertTrue(relaunchedTheme.isHittable, "重启后主题选项应在屏内")
+        let relaunchedHeight = app.buttons["keyboardHeightPicker"]
+        XCTAssertTrue(scrollUntilHittable(relaunchedHeight, in: app))
+        XCTAssertTrue(relaunchedHeight.isHittable, "重启后高度选项应在屏内")
+        let relaunchedSpacing = app.buttons["keyboardSpacingPicker"]
+        XCTAssertTrue(scrollUntilHittable(relaunchedSpacing, in: app))
+        XCTAssertTrue(relaunchedSpacing.isHittable, "重启后间距选项应在屏内")
+        XCTAssertTrue(scrollUntilVisible(preview, in: app),
+                      "重启后外观预览应在屏内")
+        if didSave {
+            XCTAssertTrue(relaunchedTheme.label.contains("深色"), "主题选择应在重启后保留")
+            XCTAssertTrue(relaunchedHeight.label.contains("舒适"), "按键高度应在重启后保留")
+            XCTAssertTrue(relaunchedSpacing.label.contains("宽松"), "按键间距应在重启后保留")
+        } else {
+            XCTAssertTrue(relaunchedTheme.label.contains("跟随系统"), "共享容器不可用时回落默认主题")
+            XCTAssertTrue(relaunchedHeight.label.contains("标准"), "共享容器不可用时回落标准高度")
+            XCTAssertTrue(relaunchedSpacing.label.contains("标准"), "共享容器不可用时回落标准间距")
+        }
+    }
+
+    private func choosePickerOption(_ title: String, from picker: XCUIElement,
+                                    in app: XCUIApplication) {
+        XCTAssertTrue(picker.exists && picker.isHittable, "Picker 必须在屏内：\(picker.identifier)")
+        picker.tap()
+        let option = app.buttons[title]
+        XCTAssertTrue(option.waitForExistence(timeout: 3), "选项 \(title) 应出现")
+        XCTAssertTrue(option.isHittable, "选项 \(title) 应在屏内")
+        option.tap()
     }
 
     /// 只验容器 App 进程内的 FFI：字体自检 + nihao 候选/上屏（不依赖系统键盘）。

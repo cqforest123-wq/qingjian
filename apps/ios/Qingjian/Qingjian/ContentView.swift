@@ -25,6 +25,13 @@ struct ContentView: View {
     @State private var wordbookSearch = ""
     @State private var exportText = ""
     @State private var dailyWord: QingjianEngine.DailyWord?
+    @State private var keyboardTheme = KeyboardAppearance.load(
+        from: UserDefaults(suiteName: KeyboardAppearance.appGroup)).theme
+    @State private var keyboardHeight = KeyboardAppearance.load(
+        from: UserDefaults(suiteName: KeyboardAppearance.appGroup)).height
+    @State private var keyboardSpacing = KeyboardAppearance.load(
+        from: UserDefaults(suiteName: KeyboardAppearance.appGroup)).spacing
+    @State private var keyboardAppearanceMessage = ""
 
     private var wordbookDueCount: Int {
         wordbook.filter { $0.isDue() }.count
@@ -138,6 +145,39 @@ struct ContentView: View {
                     }
                     Text("日语词库还没备好，先留位置；词库到位后这里就能选，个人词库和生词本按语言分开存，不会混。")
                         .font(.footnote)
+                }
+                Section("键盘外观") {
+                    Picker("主题", selection: $keyboardTheme) {
+                        ForEach(KeyboardAppearance.Theme.allCases) { theme in
+                            Text(theme.title).tag(theme)
+                        }
+                    }
+                    .accessibilityIdentifier("keyboardThemePicker")
+                    Picker("按键高度", selection: $keyboardHeight) {
+                        ForEach(KeyboardAppearance.Height.allCases) { height in
+                            Text(height.title).tag(height)
+                        }
+                    }
+                    .accessibilityIdentifier("keyboardHeightPicker")
+                    Picker("按键间距", selection: $keyboardSpacing) {
+                        ForEach(KeyboardAppearance.Spacing.allCases) { spacing in
+                            Text(spacing.title).tag(spacing)
+                        }
+                    }
+                    .accessibilityIdentifier("keyboardSpacingPicker")
+                    KeyboardAppearancePreview(
+                        settings: KeyboardAppearance.Settings(
+                            theme: keyboardTheme, height: keyboardHeight, spacing: keyboardSpacing))
+                        .accessibilityIdentifier("keyboardAppearancePreview")
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("键盘外观预览")
+                    if !keyboardAppearanceMessage.isEmpty {
+                        Text(keyboardAppearanceMessage)
+                            .font(.footnote)
+                            .foregroundStyle(keyboardAppearanceMessage.hasPrefix("已保存")
+                                             ? Color.secondary : Color.red)
+                            .accessibilityIdentifier("keyboardAppearanceSaveStatus")
+                    }
                 }
                 Section("个人词库") {
                     Text("自己加的中文→英文，候选译词优先显示你的。加完切回键盘即生效。")
@@ -257,6 +297,11 @@ struct ContentView: View {
                     .presentationDetents([.medium, .large])
             }
             .onAppear {
+                let settings = KeyboardAppearance.load(
+                    from: UserDefaults(suiteName: KeyboardAppearance.appGroup))
+                keyboardTheme = settings.theme
+                keyboardHeight = settings.height
+                keyboardSpacing = settings.spacing
                 #if DEBUG
                 // UI 测试种子：一条到期一条未到期，验复习队列（Release 不带）
                 if ProcessInfo.processInfo.environment["QINGJIAN_SEED_REVIEW"] == "1",
@@ -269,7 +314,18 @@ struct ContentView: View {
                 refreshWordbook()
                 diagInfo = QingjianEngine.shared.diagnosticsText()
             }
+            .onChange(of: keyboardTheme) { _, _ in saveKeyboardAppearance() }
+            .onChange(of: keyboardHeight) { _, _ in saveKeyboardAppearance() }
+            .onChange(of: keyboardSpacing) { _, _ in saveKeyboardAppearance() }
         }
+    }
+
+    private func saveKeyboardAppearance() {
+        let settings = KeyboardAppearance.Settings(
+            theme: keyboardTheme, height: keyboardHeight, spacing: keyboardSpacing)
+        keyboardAppearanceMessage = KeyboardAppearance.save(settings)
+            ? "已保存，键盘下次出现时生效。"
+            : "保存失败：App Group 共享容器不可用，键盘将使用默认外观。"
     }
 
     private func refreshPersonal() {
@@ -324,6 +380,58 @@ struct ContentView: View {
         let group = e.appGroupAvailable ? "App Group 可用" : "App Group 不可用（模拟器无签名构建）"
         let dir = e.learnDir ?? "（无，学习只在内存）"
         learnInfo = "\(group)\n学习目录：\(dir)"
+    }
+}
+
+private struct KeyboardAppearancePreview: View {
+    let settings: KeyboardAppearance.Settings
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: KeyboardAppearance.Palette {
+        settings.theme.palette(systemStyle: colorScheme == .dark ? .dark : .light)
+    }
+
+    var body: some View {
+        VStack(spacing: settings.spacing.points) {
+            HStack(spacing: settings.spacing.points) {
+                Text("你好")
+                    .frame(maxWidth: .infinity)
+                Text("hello")
+                    .font(.caption)
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(height: 30)
+            .foregroundStyle(Color(uiColor: palette.text))
+
+            ForEach(["qwertyuiop", "asdfghjkl", "zxcvbnm"], id: \.self) { row in
+                HStack(spacing: settings.spacing.points) {
+                    ForEach(Array(row), id: \.self) { character in
+                        Text(String(character))
+                            .font(.system(size: 16))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: settings.height.points)
+                            .background(Color(uiColor: palette.key))
+                            .foregroundStyle(Color(uiColor: palette.text))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+            }
+            HStack(spacing: settings.spacing.points) {
+                ForEach(["🌐", "123", "英", "空格", "换行"], id: \.self) { title in
+                    Text(title)
+                        .font(.caption)
+                        .frame(maxWidth: title == "空格" ? .infinity : nil)
+                        .padding(.horizontal, 8)
+                        .frame(height: settings.height.points)
+                        .background(Color(uiColor: palette.functionKey))
+                        .foregroundStyle(Color(uiColor: palette.text))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+            }
+        }
+        .padding(6)
+        .background(Color(uiColor: palette.background))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 }
 

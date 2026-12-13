@@ -16,6 +16,8 @@
 		7BD2C0D34AA8D4BE6DF109E0 /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7D2D6312C36DD7FF3D10C /* Engine.swift */; };
 		83AD8E964F00D608D3D4C8F1 /* examples-en.qj in Resources */ = {isa = PBXBuildFile; fileRef = C0873B17280CB56860D5BEFC /* examples-en.qj */; };
 		865347EE3F1046DA9FFE0B99 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 58A27ACBBB92FA0F3B83D794 /* Assets.xcassets */; };
+		96036D6EBFC033DBB37B9257 /* KeyboardAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4F0D9D549403C79F4BBC94 /* KeyboardAppearance.swift */; };
+		A74FEB2E212C461226CE24B9 /* KeyboardAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4F0D9D549403C79F4BBC94 /* KeyboardAppearance.swift */; };
 		B45CC8560C0A9EE14F87D51F /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7D2D6312C36DD7FF3D10C /* Engine.swift */; };
 		BAE6564A233AE35EB2B8B42E /* english-ipa.qj in Resources */ = {isa = PBXBuildFile; fileRef = E9A56E07AA40456BE0B653A6 /* english-ipa.qj */; };
 		CBBCE019306724A4D57C5937 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E3ECC148C80BFBD465D93C /* ContentView.swift */; };
@@ -70,6 +72,7 @@
 		C0873B17280CB56860D5BEFC /* examples-en.qj */ = {isa = PBXFileReference; path = "examples-en.qj"; sourceTree = "<group>"; };
 		CC8C137EF71446F275EC3320 /* dict.qj */ = {isa = PBXFileReference; path = dict.qj; sourceTree = "<group>"; };
 		DD4B7E72844895B2DDA1144B /* QingjianUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QingjianUITests.swift; sourceTree = "<group>"; };
+		DF4F0D9D549403C79F4BBC94 /* KeyboardAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardAppearance.swift; sourceTree = "<group>"; };
 		E9A56E07AA40456BE0B653A6 /* english-ipa.qj */ = {isa = PBXFileReference; path = "english-ipa.qj"; sourceTree = "<group>"; };
 		F9E3ECC148C80BFBD465D93C /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -122,6 +125,7 @@
 			isa = PBXGroup;
 			children = (
 				53D7D2D6312C36DD7FF3D10C /* Engine.swift */,
+				DF4F0D9D549403C79F4BBC94 /* KeyboardAppearance.swift */,
 				64D9EBCED56D78D6D359FBA4 /* QingjianFFI.h */,
 			);
 			path = Shared;
@@ -312,6 +316,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7BD2C0D34AA8D4BE6DF109E0 /* Engine.swift in Sources */,
+				A74FEB2E212C461226CE24B9 /* KeyboardAppearance.swift in Sources */,
 				372BB392D96CF299ACD0FE0D /* KeyboardViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -322,6 +327,7 @@
 			files = (
 				CBBCE019306724A4D57C5937 /* ContentView.swift in Sources */,
 				B45CC8560C0A9EE14F87D51F /* Engine.swift in Sources */,
+				96036D6EBFC033DBB37B9257 /* KeyboardAppearance.swift in Sources */,
 				45AB22CA63C51E3CE9A95268 /* QingjianApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -403,7 +409,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -413,7 +419,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.10;
+				MARKETING_VERSION = 0.3.11;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;
@@ -450,7 +456,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -460,7 +466,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.10;
+				MARKETING_VERSION = 0.3.11;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;

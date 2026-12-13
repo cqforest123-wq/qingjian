@@ -161,7 +161,7 @@ final class QingjianEngine {
     /// 译词开关（默认开）。存 App Group 共享 defaults，主 App 改、键盘读；
     /// App Group 不可用时退回本进程 standard（两进程不共享）。
     static var glossDefaults: UserDefaults {
-        UserDefaults(suiteName: "group.com.predestina.qingjian") ?? .standard
+        UserDefaults(suiteName: KeyboardAppearance.appGroup) ?? .standard
     }
     static var glossEnabledPref: Bool {
         get {
