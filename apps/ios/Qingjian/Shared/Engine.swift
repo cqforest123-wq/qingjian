@@ -171,6 +171,25 @@ final class QingjianEngine {
         set { glossDefaults.set(newValue, forKey: "glossEnabled") }
     }
 
+    /// 模糊音规则位掩码，位序与 Rust `FuzzyRules::NAMES` 一致，缺省全关。
+    static var fuzzyMaskPref: UInt32 {
+        get { UInt32(truncatingIfNeeded: glossDefaults.integer(forKey: "fuzzyMask")) }
+        set { glossDefaults.set(Int(newValue), forKey: "fuzzyMask") }
+    }
+
+    /// 模糊音设置项：键名、面向用户的说明与对应位。
+    static let fuzzyRules: [(key: String, title: String, bit: UInt32)] = [
+        ("z_zh", "z = zh（资 / 知）", 1 << 0),
+        ("c_ch", "c = ch（词 / 吃）", 1 << 1),
+        ("s_sh", "s = sh（丝 / 诗）", 1 << 2),
+        ("n_l", "n = l（难 / 蓝）", 1 << 3),
+        ("f_h", "f = h（发 / 哈）", 1 << 4),
+        ("l_r", "l = r（蓝 / 然）", 1 << 5),
+        ("an_ang", "an = ang（安 / 昂）", 1 << 6),
+        ("en_eng", "en = eng（恩 / 哼）", 1 << 7),
+        ("in_ing", "in = ing（因 / 英）", 1 << 8),
+    ]
+
     init() {
         guard
             let dict = Self.dataPath(name: "dict"),
@@ -198,12 +217,19 @@ final class QingjianEngine {
         }
         // 音标表懒装：只有长按候选看详情时才用，不占键盘常驻内存。
         applyGlossPref()
+        applyFuzzyPref()
     }
 
     /// 把译词开关偏好同步进引擎（键盘每次出现时调，主 App 改完即时生效）。
     func applyGlossPref() {
         guard let state else { return }
         qj_set_gloss_enabled(state, Self.glossEnabledPref ? 1 : 0)
+    }
+
+    /// 把模糊音规则同步进引擎，改偏好后即时重查当前候选。
+    func applyFuzzyPref() {
+        guard let state else { return }
+        qj_set_fuzzy(state, Self.fuzzyMaskPref)
     }
 
     /// 重读个人词库文件（主 App 增删后，键盘每次出现时调）。

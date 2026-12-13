@@ -40,6 +40,9 @@ UserDefaults，键名为 `keyboardTheme`、`keyboardHeight`、`keyboardSpacing`�
 预览；键盘每次出现时读取。共享容器不可用或偏好无法写入时使用跟随系统、标准高度、标准间距，
 主 App 会显示保存失败提示。
 
+0.3.12 新增模糊音开关，可分别设置平翘舌、鼻音等九组读音；设置在主 App 与键盘间共享，
+精确拼音候选仍优先。
+
 ## 目录
 
 - `Qingjian/` — Xcode 工程（`xcodegen generate` 生成，不要手改 `.xcodeproj`）

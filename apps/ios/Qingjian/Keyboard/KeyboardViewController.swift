@@ -43,8 +43,9 @@ final class KeyboardViewController: UIInputViewController {
                 ? -appearance.spacing.points : appearance.spacing.points
         }
         rebuildRows()
-        // 主 App 里改的译词开关与个人词库，键盘出现时同步。
+        // 主 App 里改的译词、模糊音开关与个人词库，键盘出现时同步。
         engine.applyGlossPref()
+        engine.applyFuzzyPref()
         engine.reloadPersonalGlossary()
         // 扩展进程常驻：上次收起时没上屏的组句是残留，清掉再开始，
         // 不然切 App 回来拼音接着上次的、拼出重复词。

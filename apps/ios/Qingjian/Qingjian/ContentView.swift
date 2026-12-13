@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var engineTest = ""
     @State private var learnInfo = ""
     @State private var glossEnabled = QingjianEngine.glossEnabledPref
+    @State private var fuzzyMask = QingjianEngine.fuzzyMaskPref
     @State private var learningLanguage = QingjianEngine.learningLanguagePref
     @State private var personal: [(word: String, english: String)] = []
     @State private var newWord = ""
@@ -177,6 +178,26 @@ struct ContentView: View {
                             .foregroundStyle(keyboardAppearanceMessage.hasPrefix("已保存")
                                              ? Color.secondary : Color.red)
                             .accessibilityIdentifier("keyboardAppearanceSaveStatus")
+                    }
+                }
+                Section("模糊音") {
+                    Text("分不清平翘舌、前后鼻音时打开，打 si 也能出「是」。只在你打开的规则内放宽，精确拼音仍排前面。")
+                        .font(.footnote)
+                    ForEach(QingjianEngine.fuzzyRules, id: \.key) { rule in
+                        Toggle(rule.title, isOn: Binding(
+                            get: { fuzzyMask & rule.bit != 0 },
+                            set: { enabled in
+                                if enabled {
+                                    fuzzyMask |= rule.bit
+                                } else {
+                                    fuzzyMask &= ~rule.bit
+                                }
+                            }))
+                            .accessibilityIdentifier("fuzzyToggle_\(rule.key)")
+                    }
+                    .onChange(of: fuzzyMask) { _, mask in
+                        QingjianEngine.fuzzyMaskPref = mask
+                        QingjianEngine.shared.applyFuzzyPref()
                     }
                 }
                 Section("个人词库") {

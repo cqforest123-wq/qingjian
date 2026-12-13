@@ -22,6 +22,11 @@ final class QingjianUITests: XCTestCase {
         return false
     }
 
+    /// 点开关本体（右端旋钮处）：点元素中心落在标签上，SwiftUI Toggle 不一定切换。
+    private func tapSwitch(_ element: XCUIElement) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    }
+
     private func scrollUntilVisible(_ element: XCUIElement, in app: XCUIApplication,
                                     maxSwipes: Int = 12) -> Bool {
         let window = app.windows.firstMatch
@@ -168,6 +173,33 @@ final class QingjianUITests: XCTestCase {
             XCTAssertTrue(relaunchedTheme.label.contains("跟随系统"), "共享容器不可用时回落默认主题")
             XCTAssertTrue(relaunchedHeight.label.contains("标准"), "共享容器不可用时回落标准高度")
             XCTAssertTrue(relaunchedSpacing.label.contains("标准"), "共享容器不可用时回落标准间距")
+        }
+    }
+
+    func testFuzzySettingPersistsAfterRelaunch() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+
+        let toggle = app.switches["fuzzyToggle_z_zh"]
+        XCTAssertTrue(scrollUntilHittable(toggle, in: app), "z_zh 开关应滚动到屏内")
+        let wasOn = toggle.value as? String == "1"
+        if wasOn { tapSwitch(toggle) }
+        XCTAssertTrue(scrollUntilHittable(toggle, in: app))
+        tapSwitch(toggle)
+        XCTAssertEqual(toggle.value as? String, "1", "z_zh 应打开")
+
+        app.terminate()
+        app.launch()
+        let relaunchedToggle = app.switches["fuzzyToggle_z_zh"]
+        XCTAssertTrue(scrollUntilHittable(relaunchedToggle, in: app), "重启后 z_zh 开关应滚动到屏内")
+        XCTAssertEqual(relaunchedToggle.value as? String, "1", "重启后 z_zh 应保留开启状态")
+        tapSwitch(relaunchedToggle)
+        if wasOn {
+            tapSwitch(relaunchedToggle)
+            XCTAssertEqual(relaunchedToggle.value as? String, "1", "恢复测试前的 z_zh 状态")
+        } else {
+            XCTAssertEqual(relaunchedToggle.value as? String, "0", "测试结束时关闭 z_zh")
         }
     }
 
@@ -574,7 +606,13 @@ final class QingjianUITests: XCTestCase {
         // 主 App 生词本：滚到生词本区，应看到你好 hello（App Group 共享）
         field.tap() // 收起/保持焦点无关紧要，先让表单可滚
         let search = app.textFields["wordbookSearchField"]
-        for _ in 0..<8 where !search.exists { app.swipeUp() }
+        // 键盘还占着下半屏，快速 swipeUp 在高负载下滚不动列表；
+        // 改从上半屏慢速拖拽，避开键盘区。
+        for _ in 0..<16 where !search.exists {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
         XCTAssertTrue(search.waitForExistence(timeout: 10), "生词本搜索框没找到")
         let entry = app.otherElements["wordbookEntry_你好_hello"]
         XCTAssertTrue(

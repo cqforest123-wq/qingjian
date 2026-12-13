@@ -34,6 +34,9 @@ uint8_t qj_load_examples(void *state, const char *examples_path);
 size_t qj_daily_glossary_entry(const char *glossary_path, const char *ipa_path, const char *examples_path, size_t index, char *buf, size_t buf_len);
 size_t qj_wordbook_example(void *state, const char *chinese, const char *english, char *buf, size_t buf_len);
 void qj_set_gloss_enabled(void *state, uint8_t enabled);
+// bit0..bit8: z_zh, c_ch, s_sh, n_l, f_h, l_r, an_ang, en_eng, in_ing。
+void qj_set_fuzzy(void *state, uint32_t mask);
+uint32_t qj_fuzzy_mask(void *state);
 size_t qj_candidate_gloss(void *state, size_t index, char *buf, size_t buf_len);
 uint8_t qj_select_gloss(void *state, size_t index);
 size_t qj_candidate_gloss_detail(void *state, size_t index, char *buf, size_t buf_len);

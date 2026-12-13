@@ -23,6 +23,9 @@
 //! （`qj_load_glossary_layered` 把用户自加词条叠在随包表上、优先显示，
 //! 主 App 用 `qj_personal_*` 增删查，键盘出现时 `qj_reload_personal_glossary`
 //! 重读文件）。
+//!
+//! 模糊音（0.3.12）：`qj_set_fuzzy` 按 `FuzzyRules::NAMES` 位序设置九条规则，
+//! 缺省全关；改动后立即重查当前拼音，模糊候选仍排在精确候选之后。
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -32,7 +35,7 @@ use std::ptr;
 use std::collections::HashSet;
 
 use bamboo_slip::FontLibrary;
-use qingjian_core::{Candidate, Engine, Language, Sense, Translation};
+use qingjian_core::{Candidate, Engine, FuzzyRules, Language, Sense, Translation};
 use qingjian_dictionary::{Dictionary, WordList};
 use qingjian_learning::{FrequencyLearner, VocabularyBook};
 use qingjian_lm::BigramModel;
@@ -84,6 +87,8 @@ pub struct State {
     engine: Engine,
     /// 译词开关（默认开）。关时不 annotate，候选不带译文。
     gloss_enabled: bool,
+    /// 模糊音规则，位序与 `FuzzyRules::NAMES` 一致，缺省全关。
+    fuzzy_mask: u32,
     /// 随包译词表路径（重读个人词库时重建分层译者用）。
     glossary_path: Option<String>,
     /// 个人词库文件路径（App Group 共享目录里的 `user-glossary-en.tsv`）。
@@ -196,6 +201,7 @@ fn create(dict_path: &str, lm_path: Option<&str>, learn_dir: Option<&str>) -> *m
     let mut state = State {
         engine,
         gloss_enabled: true,
+        fuzzy_mask: 0,
         glossary_path: None,
         personal_path: None,
         personal_words: HashSet::new(),
@@ -617,6 +623,35 @@ pub extern "C" fn qj_set_gloss_enabled(state: *mut State, enabled: u8) {
     };
     state.gloss_enabled = enabled != 0;
     state.refresh();
+}
+
+/// 设置模糊音规则。bit0..bit8 依次为 z_zh、c_ch、s_sh、n_l、f_h、l_r、
+/// an_ang、en_eng、in_ing；未知高位忽略。改动后立即重查当前拼音。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_set_fuzzy(state: *mut State, mask: u32) {
+    let Some(state) = state_mut(&state) else {
+        return;
+    };
+    let rules = FuzzyRules {
+        z_zh: mask & (1 << 0) != 0,
+        c_ch: mask & (1 << 1) != 0,
+        s_sh: mask & (1 << 2) != 0,
+        n_l: mask & (1 << 3) != 0,
+        f_h: mask & (1 << 4) != 0,
+        l_r: mask & (1 << 5) != 0,
+        an_ang: mask & (1 << 6) != 0,
+        en_eng: mask & (1 << 7) != 0,
+        in_ing: mask & (1 << 8) != 0,
+    };
+    state.engine.set_fuzzy(rules);
+    state.fuzzy_mask = mask & 0x1ff;
+    state.refresh();
+}
+
+/// 回读当前模糊音规则位掩码；空指针返回 0。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_fuzzy_mask(state: *mut State) -> u32 {
+    state_mut(&state).map_or(0, |state| state.fuzzy_mask)
 }
 
 /// 第 `index` 个候选的英文译词（首条释义的译文，如 `hello`，不带词性——

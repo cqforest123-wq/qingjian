@@ -50,6 +50,31 @@ fn nihao_candidates_and_commit() {
 }
 
 #[test]
+fn fuzzy_s_sh_changes_candidates_and_mask_round_trips() {
+    let st = open();
+    assert_eq!(qj_fuzzy_mask(st), 0, "模糊音缺省应全关");
+    push_str(st, "si");
+    let candidates = || {
+        (0..qj_candidate_count(st))
+            .map(|index| read_string(|buf, len| qj_candidate(st, index, buf, len)))
+            .collect::<Vec<_>>()
+    };
+    let exact = candidates();
+    assert!(!exact.iter().any(|word| word == "是"), "si 精确候选不应有是：{exact:?}");
+
+    qj_set_fuzzy(st, (1 << 2) | (1 << 20));
+    assert_eq!(qj_fuzzy_mask(st), 1 << 2, "未知高位应忽略");
+    let fuzzy = candidates();
+    assert!(fuzzy.iter().any(|word| word == "是"), "开启 s_sh 后 si 应出现是：{fuzzy:?}");
+
+    qj_set_fuzzy(st, 0);
+    assert_eq!(qj_fuzzy_mask(st), 0);
+    let disabled = candidates();
+    assert!(!disabled.iter().any(|word| word == "是"), "关闭后是应消失：{disabled:?}");
+    qj_destroy(st);
+}
+
+#[test]
 fn backspace_space_enter() {
     let st = open();
     push_str(st, "ni");
