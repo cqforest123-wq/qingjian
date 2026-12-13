@@ -30,6 +30,7 @@ uint8_t qj_load_glossary(void *state, const char *glossary_path);
 uint8_t qj_load_glossary_layered(void *state, const char *glossary_path, const char *personal_path);
 uint8_t qj_reload_personal_glossary(void *state);
 uint8_t qj_load_pronunciations(void *state, const char *ipa_path);
+uint8_t qj_load_examples(void *state, const char *examples_path);
 void qj_set_gloss_enabled(void *state, uint8_t enabled);
 size_t qj_candidate_gloss(void *state, size_t index, char *buf, size_t buf_len);
 uint8_t qj_select_gloss(void *state, size_t index);

@@ -406,9 +406,9 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["hello"].waitForExistence(timeout: 5), "搜 hello 应命中")
     }
 
-    /// 详情补强：面板明说暂无例句/搭配；收藏是开关——已收藏再点取消，
+    /// 详情补强：面板显示 Tatoeba 例句（你好 hello -> Hello! / 你好。）；收藏是开关——已收藏再点取消，
     /// 状态与生词本文件同步（开面板现读）。结束时恢复未收藏，不影响其他用例。
-    func testGlossDetailCollectToggleAndNoExampleNote() throws {
+    func testGlossDetailCollectToggleAndExample() throws {
         let app = XCUIApplication()
         app.terminate()
         app.launch()
@@ -430,10 +430,12 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(gloss0.waitForExistence(timeout: 5), "译词格没出现")
         gloss0.press(forDuration: 0.8)
 
-        // 无例句/搭配如实标注
-        let note = app.staticTexts["glossDetailNoExample"]
-        XCTAssertTrue(note.waitForExistence(timeout: 5), "详情应明说暂无例句/搭配")
-        XCTAssertTrue(note.label.contains("暂无例句"), "标注文案不对：\(note.label)")
+        // 例句行：英文在前、中文译文在后（Tatoeba 句对）
+        let example = app.staticTexts["glossDetailExample_0"]
+        XCTAssertTrue(example.waitForExistence(timeout: 5), "详情应显示例句行")
+        XCTAssertTrue(example.label.contains("Hello!"), "例句英文不对：\(example.label)")
+        XCTAssertTrue(example.label.contains("你好。"), "例句中文不对：\(example.label)")
+        XCTAssertFalse(app.staticTexts["glossDetailNoExample"].exists, "有例句时不应再标注暂无")
 
         // 收藏开关：先归一到未收藏（上一用例可能已收藏），再收藏、再取消
         let collect0 = app.buttons["glossCollect_0"]

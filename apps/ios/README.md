@@ -1,4 +1,4 @@
-# 青简 iOS 版 · 0.3.0 译词二期（第二释义/音标/个人词库）
+# 青简 iOS 版 · 0.3.8 例句落地（Tatoeba 中英例句对）
 
 容器 App + 键盘扩展 + Rust 静态库（C ABI），26 键键盘。P2 拼音核心
 （全拼/简拼/整句/纠错/学习/退格/光标）已完成；0.2.0 接入译词
@@ -14,6 +14,13 @@
 （引擎 `PersonalGlossary`/`LayeredTranslator`，个人优先于随包表），
 键盘每次出现重读。键盘收起时清未上屏组句，避免扩展常驻拼出重复词。
 
+0.3.8 例句：长按详情给英文译词配 Tatoeba 中英例句对（随包
+`examples-en.qj` 0.78 MB，8,993 条覆盖 8,673 个中文词，mmap 首次看详情
+懒装；CC BY 2.0 FR，署名在主 App「数据来源」与 .qj 元数据）。生成：
+`tools/corpus/examples_en.py`（ManyThings cmn-eng 句对繁转简后按
+「中文句含词 + 英文句含译词词形」匹配 glossary-en）→
+`dict-convert pack examples`。查不到例句如实标注暂无，不编造。
+
 ## 目录
 
 - `Qingjian/` — Xcode 工程（`xcodegen generate` 生成，不要手改 `.xcodeproj`）
@@ -23,7 +30,7 @@
 - `Qingjian/QingjianUITests/` — UI 测试（模拟器验收）
 - `core/` — Rust FFI crate `qingjian-ios`（`crate-type = staticlib`）
 - `core/tests/p2_core.rs` — P2 host 测试（真数据，全拼/简拼/整句/纠错/学习/光标）
-- `data/` — A 档数据：`dict.qj`（15 MB）+ `lm-top8.qj`（8.1 MB）+ `glossary-en.qj`（15 MB 译词表）+ `english-ipa.qj`（4.4 MB 音标表）
+- `data/` — A 档数据：`dict.qj`（15 MB）+ `lm-top8.qj`（8.1 MB）+ `glossary-en.qj`（15 MB 译词表）+ `english-ipa.qj`（4.4 MB 音标表）+ `examples-en.qj`（0.78 MB 例句表）
 - `prebuilt/sim/` — 预编好的模拟器静态库（Xcode 链接用；有 cargo 时预构建脚本会重编）
 - `scripts/build-rust-sim.sh` — Xcode 预构建脚本
 

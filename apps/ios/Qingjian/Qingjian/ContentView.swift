@@ -203,6 +203,10 @@ struct ContentView: View {
                         .accessibilityIdentifier("wordbookExportButton")
                     }
                 }
+                Section("数据来源") {
+                    Text("译词例句来自 Tatoeba（tatoeba.org）中英句对，许可 CC BY 2.0 FR，经 ManyThings Anki 句对包取得后繁转简、与译词表匹配生成。例句为社区贡献，可能有错译。")
+                        .font(.footnote)
+                }
                 Section("启用键盘") {
                     Text("设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 青简；再回到这里点输入框，点地球仪键可切换回其他键盘。")
                         .font(.footnote)

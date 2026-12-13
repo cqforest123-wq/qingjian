@@ -112,7 +112,10 @@ pub fn pack(
             glossary.write_qj(&out, &metadata)?;
             report(&out, glossary.len(), started);
         }
-        PackKind::Wordlist | PackKind::Pronunciations | PackKind::Codetable => {
+        PackKind::Wordlist
+        | PackKind::Pronunciations
+        | PackKind::Examples
+        | PackKind::Codetable => {
             let [input] = inputs else {
                 return Err(ConvertError::Format {
                     path: PathBuf::from("--input"),
@@ -132,6 +135,11 @@ pub fn pack(
                 }
                 PackKind::Pronunciations => {
                     let table = WordList::pronunciations_from_path(input)?;
+                    table.write_qj(&out, &metadata)?;
+                    table.len()
+                }
+                PackKind::Examples => {
+                    let table = WordList::examples_from_path(input)?;
                     table.write_qj(&out, &metadata)?;
                     table.len()
                 }

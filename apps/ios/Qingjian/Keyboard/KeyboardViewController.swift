@@ -300,7 +300,7 @@ final class KeyboardViewController: UIInputViewController {
             row.addArrangedSubview(star)
             stack.addArrangedSubview(row)
 
-            // 例句行（结构预留）：核心传了例句才显示，英文在前、中文译文在后。
+            // 例句行：核心传了例句才显示（Tatoeba 中英句对），英文在前、中文译文在后。
             if !sense.exampleTarget.isEmpty {
                 let example = UILabel()
                 example.text = sense.exampleSource.isEmpty
@@ -314,7 +314,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        // 词库暂无例句数据时如实标注，不编造；有例句则不再显示此行。
+        // 查不到例句时如实标注，不编造；有例句则不再显示此行。
         if detail.senses.allSatisfy({ $0.exampleTarget.isEmpty }) {
             let note = UILabel()
             note.text = "词库暂无例句/搭配"

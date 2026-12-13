@@ -6,6 +6,11 @@
 //! 音标表（`english-ipa.tsv`：`词\t/音标/`，随包打成 `english-ipa.qj`）用同一套结构加载——两个字符列、按码排序，
 //! 只是「原样词」那列放的是 `/ˈkɑrɡoʊ/` 这样的音标，用 [`WordList::pronunciation`] 取。
 //! 查询一律按小写码，与英文候选查词走同一条路径。
+//!
+//! 例句表（`examples-en.tsv`：`中文词\u{1}英文译词小写\t英文例句\u{1}中文例句`，
+//! 随包打成 `examples-en.qj`）同理：键是中文词与译词拼成的复合键，值是中英句对，
+//! 用 [`WordList::example`] 取。数据来自 Tatoeba（CC BY 2.0 FR），生成见
+//! `tools/corpus/examples_en.py`。
 
 mod entry;
 
@@ -233,6 +238,30 @@ impl WordList {
         )
     }
 
+    /// 例句表的 [`Self::from_path`]：`.qj`（`pack examples` 打的）直接映射，否则按 [`Self::parse_examples`] 解析。
+    pub fn examples_from_path(path: impl AsRef<Path>) -> Result<Self, DictionaryError> {
+        let path = path.as_ref();
+        if Container::is_qj(path) {
+            Self::open_qj(path)
+        } else {
+            Self::parse_examples(&std::fs::read_to_string(path)?)
+        }
+    }
+
+    /// 解析例句表（`中文词\u{1}英文译词小写\t英文例句\u{1}中文例句`）：
+    /// 与音标表同为两列，键列整体转 ASCII 小写（中文不受影响、译词已是小写）。
+    pub fn parse_examples(source: &str) -> Result<Self, DictionaryError> {
+        Self::parse_pronunciations(source)
+    }
+
+    /// 例句表用：中文词某条英文译词的例句，返回 `(英文例句, 中文例句)`。
+    /// 查不到（长尾词、个人词条）返回 `None`，调用方据此如实标注暂无例句。
+    pub fn example(&self, word: &str, sense: &str) -> Option<(&str, &str)> {
+        let key = format!("{word}\u{1}{}", sense.to_ascii_lowercase());
+        let value = self.find(&key).map(|entry| self.word(entry))?;
+        value.split_once('\u{1}')
+    }
+
     /// 音标表用：输入（已小写）对应的音标，形如 `/ˈkɑrɡoʊ/`。
     ///
     /// 查不到返回 `None`（CMUdict 没收的派生词形就是这样），调用方据此不显示音标。
@@ -341,6 +370,23 @@ mod tests {
         assert_eq!(list.frequency("company"), Some(900));
         assert_eq!(list.complete("comp", 5), ["company", "compare"]);
         assert_eq!(list.complete("tiếng", 5), ["tiếng Việt"]);
+    }
+
+    /// 例句表：复合键查中英句对，译词大小写不敏感，查不到为 None。
+    #[test]
+    fn examples_lookup_by_word_and_sense() {
+        let list = WordList::parse_examples(
+            "# 注释\n你好\u{1}hello\tHello!\u{1}你好。\n学习\u{1}study\tStudy hard.\u{1}好好学习。\n",
+        )
+        .unwrap();
+        assert_eq!(list.example("你好", "hello"), Some(("Hello!", "你好。")));
+        assert_eq!(list.example("你好", "Hello"), Some(("Hello!", "你好。")));
+        assert_eq!(
+            list.example("学习", "study"),
+            Some(("Study hard.", "好好学习。"))
+        );
+        assert_eq!(list.example("你好", "hi"), None);
+        assert_eq!(list.example("量子", "quantum"), None);
     }
 
     /// 随包的音标表是 `.qj`：打包后与解析 TSV 查到的一样。

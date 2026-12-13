@@ -361,6 +361,9 @@ pub enum PackKind {
     /// 音标表（`词\t/音标/` → <主干>.qj，与词表同一种容器）
     Pronunciations,
 
+    /// 例句表（`中文词\u{1}译词\t英文例句\u{1}中文例句` → <主干>.qj，与词表同一种容器）
+    Examples,
+
     /// 形码方案的码表（`词\t编码\t词频` → <主干>.qj，随包五笔）
     Codetable,
 }
@@ -376,6 +379,7 @@ impl PackKind {
             Self::Codes => "codes",
             Self::Wordlist => "wordlist",
             Self::Pronunciations => "pronunciations",
+            Self::Examples => "examples",
             Self::Codetable => "codetable",
         }
     }

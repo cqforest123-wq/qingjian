@@ -17,6 +17,8 @@ final class QingjianEngine {
     private(set) var glossLoaded = false
     /// 英文音标表是否装上（english-ipa.qj，mmap）。
     private(set) var ipaLoaded = false
+    /// 例句表是否装上（examples-en.qj，mmap，Tatoeba 中英例句对）。
+    private(set) var examplesLoaded = false
     /// 学习语言（译词目标语）。原版支持英/日/西/越/德，iOS 目前只带
     /// 英文词库；日语词库数据未备（仓库里只有 37 行样例，无 glossary-ja.qj），
     /// 先把结构预留：偏好、词库文件名、个人词库与生词本都按语言分开，
@@ -191,8 +193,8 @@ final class QingjianEngine {
         var ipa: String
         /// 生词标记：这条译词还没见过几轮（核心按词汇记录填）。
         var fresh: Bool = false
-        /// 例句（学习语言）与其中文译文。结构预留：词库暂无例句数据，
-        /// 核心恒传空串，面板据此标注暂无；数据到位后直接显示。
+        /// 例句（学习语言）与其中文译文，来自随包 examples-en.qj
+        /// （Tatoeba，CC BY 2.0 FR）；查不到为空串，面板标注暂无。
         var exampleTarget: String = ""
         var exampleSource: String = ""
     }
@@ -202,6 +204,7 @@ final class QingjianEngine {
     func glossDetail(_ index: Int) -> (word: String, isPersonal: Bool, senses: [GlossSense])? {
         guard let state else { return nil }
         ensureIpaLoaded()
+        ensureExamplesLoaded()
         let raw = readString { qj_candidate_gloss_detail(state, index, $0, $1) }
         let lines = raw.split(separator: "\n", omittingEmptySubsequences: false)
         guard lines.count >= 2 else { return nil }
@@ -227,6 +230,15 @@ final class QingjianEngine {
         return lastCommit
     }
 
+
+    /// 例句表首次看详情时才装（mmap，约 0.8MB 文件页按需摸）。
+    private func ensureExamplesLoaded() {
+        // 例句表是英文专属（Tatoeba 中英句对）；日语暂无例句数据。
+        guard Self.learningLanguagePref == .english,
+              let state, !examplesLoaded,
+              let examples = Self.dataPath(name: "examples-en") else { return }
+        examplesLoaded = qj_load_examples(state, examples) != 0
+    }
 
     /// 音标表首次用时才装（mmap，4.4MB 文件页按需摸）。
     private func ensureIpaLoaded() {
@@ -617,7 +629,7 @@ final class QingjianEngine {
         }
         lines.append(personalLine)
         lines.append("学习目录：\(learnDir ?? "无（只在内存）")")
-        lines.append("数据文件（mmap）：dict \(Self.fileMB(Self.dataPath(name: "dict"))) / lm \(Self.fileMB(Self.dataPath(name: "lm-top8"))) / 译词 \(Self.fileMB(Self.dataPath(name: "glossary-en")))\(glossLoaded ? "已装" : "未装") / 音标 \(Self.fileMB(Self.dataPath(name: "english-ipa")))\(ipaLoaded ? "已装" : "懒装未触发")")
+        lines.append("数据文件（mmap）：dict \(Self.fileMB(Self.dataPath(name: "dict"))) / lm \(Self.fileMB(Self.dataPath(name: "lm-top8"))) / 译词 \(Self.fileMB(Self.dataPath(name: "glossary-en")))\(glossLoaded ? "已装" : "未装") / 音标 \(Self.fileMB(Self.dataPath(name: "english-ipa")))\(ipaLoaded ? "已装" : "懒装未触发") / 例句 \(Self.fileMB(Self.dataPath(name: "examples-en")))\(examplesLoaded ? "已装" : "懒装未触发")")
         return lines.joined(separator: "\n")
     }
 

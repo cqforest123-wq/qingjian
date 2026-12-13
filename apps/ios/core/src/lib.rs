@@ -17,7 +17,9 @@
 //!
 //! 译词二期（0.3.0）：长按候选看全部释义（最多两条，带词性与英文音标，
 //! `qj_candidate_gloss_detail` / `qj_select_gloss_sense`；音标来自随包
-//! `english-ipa.qj`，`qj_load_pronunciations` 装入，mmap）；个人词库
+//! `english-ipa.qj`，`qj_load_pronunciations` 装入，mmap）；例句（0.3.8）：
+//! 详情带 Tatoeba 中英例句对（随包 `examples-en.qj`，`qj_load_examples`
+//! 懒装，mmap，CC BY 2.0 FR 署名在主 App 数据来源页）；个人词库
 //! （`qj_load_glossary_layered` 把用户自加词条叠在随包表上、优先显示，
 //! 主 App 用 `qj_personal_*` 增删查，键盘出现时 `qj_reload_personal_glossary`
 //! 重读文件）。
@@ -46,6 +48,9 @@ pub struct State {
     personal_path: Option<String>,
     /// 个人词库里现有的词（详情面板标「个人词库」用，装载/重读时刷新）。
     personal_words: HashSet<String>,
+    /// 例句表（`examples-en.qj`，mmap，首次看详情时懒装）。没装或查不到
+    /// 就如实标注暂无例句，不编造。
+    examples: Option<WordList>,
     candidates: Vec<Candidate>,
     preedit: String,
     /// 光标在拼音行（`preedit`）里的字符下标（见 `Query::marked_cursor`）。
@@ -153,6 +158,7 @@ fn create(
         glossary_path: None,
         personal_path: None,
         personal_words: HashSet::new(),
+        examples: None,
         candidates: Vec::new(),
         preedit: String::new(),
         cursor: 0,
@@ -519,6 +525,26 @@ pub extern "C" fn qj_load_pronunciations(state: *mut State, ipa_path: *const c_c
     }
 }
 
+/// 装例句表（`examples-en.qj`，mmap）：长按候选详情里给英文译词配
+/// Tatoeba 中英例句对。成功返回 1，文件打不开返回 0（只是没例句，
+/// 面板如实标注暂无，不影响译词）。Swift 侧首次看详情时懒装。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_load_examples(state: *mut State, examples_path: *const c_char) -> u8 {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let Some(path) = cstr_to_string(examples_path) else {
+        return 0;
+    };
+    match WordList::examples_from_path(Path::new(&path)) {
+        Ok(table) => {
+            state.examples = Some(table);
+            1
+        }
+        Err(_) => 0,
+    }
+}
+
 /// 译词开关（1 开 / 0 关，默认开）。关时候选不再带译文。
 #[unsafe(no_mangle)]
 pub extern "C" fn qj_set_gloss_enabled(state: *mut State, enabled: u8) {
@@ -574,9 +600,10 @@ pub extern "C" fn qj_select_gloss(state: *mut State, index: usize) -> u8 {
 /// 第 `index` 个候选的全部释义详情（长按候选的详情面板用）。
 /// 格式：第一行 `候选词\t个人词库标记(0/1)`，之后每条释义一行
 /// `词性缩写\t英文译文\t音标\t生词标记(0/1)\t例句(学习语言)\t例句译文(中文)`
-/// （没有的字段留空；最多两条，按常用程度排序）。例句两列是结构预留：
-/// 词库暂无例句数据（评估见 docs/plan/example-sentences-eval.md），恒为空，
-/// 详情面板据此如实标注暂无；数据到位后在此填入，协议不再变。
+/// （没有的字段留空；最多两条，按常用程度排序）。例句来自随包
+/// `examples-en.qj`（Tatoeba 中英句对，CC BY 2.0 FR，`qj_load_examples`
+/// 懒装；生成与匹配规则见 tools/corpus/examples_en.py）：按中文词+译词
+/// 查，查不到两列留空，详情面板据此如实标注暂无，不编造。
 /// 没译词返回空串。`buf` 为空时只返回需要的字节数。
 #[unsafe(no_mangle)]
 pub extern "C" fn qj_candidate_gloss_detail(
@@ -608,8 +635,15 @@ pub extern "C" fn qj_candidate_gloss_detail(
         out.push_str(sense.pronunciation.as_deref().unwrap_or(""));
         out.push('\t');
         out.push_str(if sense.fresh { "1" } else { "0" });
-        // 例句两列预留（学习语言例句 + 中文译文），数据未到位恒空。
-        out.push_str("\t\t");
+        // 例句两列：学习语言例句 + 中文译文，查不到留空。
+        let example = state
+            .examples
+            .as_ref()
+            .and_then(|table| table.example(&candidate.text, &sense.text));
+        out.push('\t');
+        out.push_str(example.map_or("", |(en, _)| en));
+        out.push('\t');
+        out.push_str(example.map_or("", |(_, zh)| zh));
     }
     copy_out(&out, buf, buf_len)
 }
