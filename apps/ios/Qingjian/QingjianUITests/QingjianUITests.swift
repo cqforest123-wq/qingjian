@@ -533,6 +533,8 @@ final class QingjianUITests: XCTestCase {
         let en = app.buttons["learningLanguage_en"]
         XCTAssertTrue(en.waitForExistence(timeout: 10), "英语学习语言行没出现")
         XCTAssertTrue(en.isEnabled, "英语应可选")
+        // 日语行紧跟英语行下方，List 懒加载：没滚进屏就不在层级里，先补滚
+        for _ in 0..<4 where !app.buttons["learningLanguage_ja"].exists { app.swipeUp() }
         let ja = app.buttons["learningLanguage_ja"]
         XCTAssertTrue(ja.waitForExistence(timeout: 10), "日语学习语言行没出现")
         XCTAssertFalse(ja.isEnabled, "日语词库未备应置灰不可选")
