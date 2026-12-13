@@ -133,12 +133,37 @@ fn gloss_detail_second_sense_ipa_and_select() {
     assert!(lines[1].contains("hello"), "第一条应是 hello，实际 {}", lines[1]);
     assert!(lines[1].contains("/həˈloʊ/"), "第一条应带音标，实际 {}", lines[1]);
     assert!(lines[2].contains("hi"), "第二条应是 hi，实际 {}", lines[2]);
+    // 每条释义带生词标记字段；无学习目录不装追踪器，恒为 0
+    let f1: Vec<&str> = lines[1].split('\t').collect();
+    assert_eq!(f1.len(), 4, "释义行应有四字段，实际 {}", lines[1]);
+    assert_eq!(f1[3], "0", "无学习目录生词标记应为 0，实际 {}", lines[1]);
     // 选第二条释义上屏 hi
     assert_eq!(qj_select_gloss_sense(st, 0, 1), 1);
     let commit = read_string(|b, n| qj_last_commit(st, b, n));
     assert!(commit.contains("hi"), "选第二释义应上屏 hi，实际 {commit}");
     assert!(!commit.contains("hello"), "不应上屏 hello，实际 {commit}");
     qj_destroy(st);
+}
+
+#[test]
+fn gloss_detail_fresh_with_learn_dir() {
+    let dir = std::env::temp_dir().join(format!("qingjian-ios-vocab-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let dict = CString::new("/Volumes/1T/qingjian/data/generated/dict.qj").unwrap();
+    let lm = CString::new("/Volumes/1T/lm-top8.qj").unwrap();
+    let learn = CString::new(dir.to_str().unwrap()).unwrap();
+    let st = qj_create_with_learn_dir(dict.as_ptr(), lm.as_ptr(), learn.as_ptr());
+    assert!(!st.is_null(), "qj_create_with_learn_dir 失败");
+    let gloss = CString::new("/Volumes/1T/qingjian/apps/ios/data/glossary-en.qj").unwrap();
+    assert_eq!(qj_load_glossary(st, gloss.as_ptr()), 1);
+    push_str(st, "nihao");
+    let detail = read_string(|b, n| qj_candidate_gloss_detail(st, 0, b, n));
+    let lines: Vec<&str> = detail.lines().collect();
+    let f1: Vec<&str> = lines[1].split('\t').collect();
+    assert_eq!(f1.len(), 4, "释义行应有四字段，实际 {}", lines[1]);
+    assert_eq!(f1[3], "1", "带学习目录时没见过的 hello 应标生词，实际 {}", lines[1]);
+    qj_destroy(st);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

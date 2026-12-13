@@ -189,6 +189,8 @@ final class QingjianEngine {
         var pos: String
         var text: String
         var ipa: String
+        /// 生词标记：这条译词还没见过几轮（核心按词汇记录填）。
+        var fresh: Bool = false
     }
 
     /// 候选的全部释义详情：候选词、是否个人词条、释义列表（最多两条）。
@@ -206,7 +208,8 @@ final class QingjianEngine {
             return GlossSense(
                 pos: f.count > 0 ? String(f[0]) : "",
                 text: f.count > 1 ? String(f[1]) : "",
-                ipa: f.count > 2 ? String(f[2]) : "")
+                ipa: f.count > 2 ? String(f[2]) : "",
+                fresh: f.count > 3 && f[3] == "1")
         }
         return (String(head[0]), head[1] == "1", senses)
     }

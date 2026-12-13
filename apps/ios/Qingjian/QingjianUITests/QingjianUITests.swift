@@ -402,6 +402,61 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["hello"].waitForExistence(timeout: 5), "搜 hello 应命中")
     }
 
+    /// 详情补强：面板明说暂无例句/搭配；收藏是开关——已收藏再点取消，
+    /// 状态与生词本文件同步（开面板现读）。结束时恢复未收藏，不影响其他用例。
+    func testGlossDetailCollectToggleAndNoExampleNote() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        for _ in 0..<6 where !field.exists { app.swipeDown() }
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        typeKeys(app, "nihao")
+        let gloss0 = app.buttons["gloss_0"]
+        XCTAssertTrue(gloss0.waitForExistence(timeout: 5), "译词格没出现")
+        gloss0.press(forDuration: 0.8)
+
+        // 无例句/搭配如实标注
+        let note = app.staticTexts["glossDetailNoExample"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "详情应明说暂无例句/搭配")
+        XCTAssertTrue(note.label.contains("暂无例句"), "标注文案不对：\(note.label)")
+
+        // 收藏开关：先归一到未收藏（上一用例可能已收藏），再收藏、再取消
+        let collect0 = app.buttons["glossCollect_0"]
+        XCTAssertTrue(collect0.waitForExistence(timeout: 5), "收藏按钮没出现")
+        if collect0.label.contains("已收藏") {
+            collect0.tap()
+            let off = NSPredicate(format: "label CONTAINS '☆收藏'")
+            expectation(for: off, evaluatedWith: collect0)
+            waitForExpectations(timeout: 5)
+        }
+        collect0.tap()
+        let on = NSPredicate(format: "label CONTAINS '已收藏'")
+        expectation(for: on, evaluatedWith: collect0)
+        waitForExpectations(timeout: 5)
+        collect0.tap()
+        let offAgain = NSPredicate(format: "label CONTAINS '☆收藏'")
+        expectation(for: offAgain, evaluatedWith: collect0)
+        waitForExpectations(timeout: 5)
+        // 开关全程面板不关、组句不断
+        XCTAssertTrue(app.buttons["glossDetail_0"].exists, "取消收藏后详情面板应还在")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "gloss-detail-toggle"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["glossDetailClose"].tap()
+    }
+
     /// 生词复习：种子一条到期（你好 hello）一条未到期（谢谢 thank），
     /// 复习页只收到期词；卡片翻面看英文+音标，点认识推进间隔后本轮结束，
     /// 回生词本到期数归零。

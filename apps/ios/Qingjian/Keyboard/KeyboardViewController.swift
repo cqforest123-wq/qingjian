@@ -261,6 +261,7 @@ final class KeyboardViewController: UIInputViewController {
             if !sense.pos.isEmpty { parts.append(sense.pos) }
             parts.append(sense.text)
             if !sense.ipa.isEmpty { parts.append(sense.ipa) }
+            if sense.fresh { parts.append("生词") }
             b.setTitle(parts.joined(separator: "  "), for: .normal)
             b.titleLabel?.font = .systemFont(ofSize: 16)
             b.contentHorizontalAlignment = .leading
@@ -273,8 +274,9 @@ final class KeyboardViewController: UIInputViewController {
             }, for: .touchUpInside)
             row.addArrangedSubview(b)
 
-            // 收藏到生词本：只落盘，不上屏、不动组句，面板也不关，
-            // 打字节奏不断。已收藏的显示实心星。
+            // 收藏开关：只落盘，不上屏、不动组句，面板也不关，
+            // 打字节奏不断。状态每次开面板现读生词本文件（主 App 删了
+            // 这里立刻反映）；已收藏再点取消收藏，误点可撤销。
             let star = UIButton(type: .system)
             let collected = engine.wordbookContains(chinese: detail.word, english: sense.text)
             star.setTitle(collected ? "★已收藏" : "☆收藏", for: .normal)
@@ -285,16 +287,27 @@ final class KeyboardViewController: UIInputViewController {
             star.accessibilityIdentifier = "glossCollect_\(senseIndex)"
             star.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
-                self.engine.wordbookAdd(
-                    chinese: detail.word, english: sense.text,
-                    ipa: sense.ipa, pos: sense.pos)
                 if self.engine.wordbookContains(chinese: detail.word, english: sense.text) {
-                    star.setTitle("★已收藏", for: .normal)
+                    self.engine.wordbookRemove(chinese: detail.word, english: sense.text)
+                } else {
+                    self.engine.wordbookAdd(
+                        chinese: detail.word, english: sense.text,
+                        ipa: sense.ipa, pos: sense.pos)
                 }
+                let now = self.engine.wordbookContains(chinese: detail.word, english: sense.text)
+                star.setTitle(now ? "★已收藏" : "☆收藏", for: .normal)
             }, for: .touchUpInside)
             row.addArrangedSubview(star)
             stack.addArrangedSubview(row)
         }
+
+        // 词库没有例句/搭配字段，如实标注，不编造。
+        let note = UILabel()
+        note.text = "词库暂无例句/搭配"
+        note.font = .systemFont(ofSize: 12)
+        note.textColor = .secondaryLabel
+        note.accessibilityIdentifier = "glossDetailNoExample"
+        stack.addArrangedSubview(note)
         detailPanel = panel
     }
 

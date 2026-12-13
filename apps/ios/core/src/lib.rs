@@ -32,7 +32,7 @@ use std::collections::HashSet;
 use bamboo_slip::FontLibrary;
 use qingjian_core::{Candidate, Engine, Language, Sense, Translation};
 use qingjian_dictionary::{Dictionary, WordList};
-use qingjian_learning::FrequencyLearner;
+use qingjian_learning::{FrequencyLearner, VocabularyBook};
 use qingjian_lm::BigramModel;
 use qingjian_translate::{Glossary, LayeredTranslator, PersonalGlossary};
 
@@ -140,6 +140,11 @@ fn create(
     if let Some(dir) = learn_dir {
         if !dir.is_empty() {
             engine = engine.with_learner(Box::new(load_learner(dir)));
+            // 生词标记的依据：译词看过几轮记在学习目录 user-vocab.tsv，
+            // 与桌面端同一格式；不装追踪器时 fresh 恒为 false。
+            engine = engine.with_vocabulary_tracker(Box::new(VocabularyBook::open(
+                Path::new(dir).join("user-vocab.tsv"),
+            )));
         }
     }
     let mut state = State {
@@ -568,7 +573,8 @@ pub extern "C" fn qj_select_gloss(state: *mut State, index: usize) -> u8 {
 
 /// 第 `index` 个候选的全部释义详情（长按候选的详情面板用）。
 /// 格式：第一行 `候选词\t个人词库标记(0/1)`，之后每条释义一行
-/// `词性缩写\t英文译文\t音标`（没有的字段留空；最多两条）。
+/// `词性缩写\t英文译文\t音标\t生词标记(0/1)`（没有的字段留空；最多两条，
+/// 按常用程度排序）。词库没有例句/搭配字段，详情面板如实标注暂无。
 /// 没译词返回空串。`buf` 为空时只返回需要的字节数。
 #[unsafe(no_mangle)]
 pub extern "C" fn qj_candidate_gloss_detail(
@@ -598,6 +604,8 @@ pub extern "C" fn qj_candidate_gloss_detail(
         out.push_str(&sense.text);
         out.push('\t');
         out.push_str(sense.pronunciation.as_deref().unwrap_or(""));
+        out.push('\t');
+        out.push_str(if sense.fresh { "1" } else { "0" });
     }
     copy_out(&out, buf, buf_len)
 }
