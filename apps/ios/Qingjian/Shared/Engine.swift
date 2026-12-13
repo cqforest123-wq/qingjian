@@ -223,6 +223,20 @@ final class QingjianEngine {
         return (String(head[0]), head[1] == "1", senses)
     }
 
+    /// 主 App 导出生词本时按中文词与英文释义查 Tatoeba 例句。
+    func wordbookExample(chinese: String, english: String) -> (english: String, chinese: String) {
+        ensureExamplesLoaded()
+        guard let state else { return ("", "") }
+        let zh = chinese.withCString { zhPtr in
+            english.withCString { enPtr in
+                readString { qj_wordbook_example(state, zhPtr, enPtr, $0, $1) }
+            }
+        }
+        let fields = zh.split(separator: "\t", omittingEmptySubsequences: false)
+        guard fields.count == 2 else { return ("", "") }
+        return (String(fields[0]), String(fields[1]))
+    }
+
     /// 点详情面板第 `sense` 条释义上屏英文。返回上屏文字（nil 表示没这条）。
     func selectGlossSense(_ index: Int, sense: Int) -> String? {
         guard let state else { return nil }
@@ -343,6 +357,30 @@ final class QingjianEngine {
 
     /// 复习间隔（天）：收藏后 1 天，认识后依次 3、7、15 天，之后保持 15 天。
     static let reviewIntervalsDays = [1, 3, 7, 15]
+
+    struct WordbookStatistics {
+        let total: Int
+        let due: Int
+        let notDue: Int
+        let stages: [Int]
+        let nextDueAt: Date?
+        let savedLastSevenDays: Int
+    }
+
+    /// 仅使用生词本已有字段计算；边界统一为当前时刻与近七个 24 小时。
+    static func wordbookStatistics(_ entries: [WordbookEntry], now: Date) -> WordbookStatistics {
+        var stages = Array(repeating: 0, count: reviewIntervalsDays.count)
+        for entry in entries {
+            let stage = min(max(entry.reviewStage, 0), reviewIntervalsDays.count - 1)
+            stages[stage] += 1
+        }
+        let due = entries.filter { $0.isDue(now: now) }.count
+        let next = entries.map(\.dueAt).filter { $0 > now }.min()
+        let since = now.addingTimeInterval(-7 * 86400)
+        let recent = entries.filter { $0.savedAt >= since && $0.savedAt <= now }.count
+        return WordbookStatistics(total: entries.count, due: due, notDue: entries.count - due,
+                                  stages: stages, nextDueAt: next, savedLastSevenDays: recent)
+    }
 
     /// 生词本文件（按学习语言分开：英语沿用既有 `wordbook.tsv` 不迁移，
     /// 其他语言 `wordbook-<语言>.tsv`；App Group 共享时键盘收藏、
@@ -474,11 +512,39 @@ final class QingjianEngine {
         _ = wordbookSave(entries)
     }
 
-    /// 生词本导出文本：一行一条「中文 英文 音标」，按收藏时间倒序。
-    func wordbookExportText() -> String {
-        wordbookEntries().map { e in
-            [e.chinese, e.english, e.ipa].filter { !$0.isEmpty }.joined(separator: "  ")
-        }.joined(separator: "\n")
+    enum WordbookExportFormat {
+        case tsv
+        case anki
+    }
+
+    /// 导出字段转义成单行，确保所有记录列数一致。
+    static func cleanExportField(_ value: String) -> String {
+        value.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\t", with: "\\t")
+            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\n", with: "\\n")
+    }
+
+    func wordbookExportText(format: WordbookExportFormat) -> String {
+        let columns = ["中文", "英文释义", "音标", "词性", "英文例句", "例句中文译文", "收藏日期", "复习档位", "下次到期"]
+        let rows = wordbookEntries().map { entry in
+            let example = wordbookExample(chinese: entry.chinese, english: entry.english)
+            let date = ISO8601DateFormatter().string(from: entry.savedAt)
+            let due = ISO8601DateFormatter().string(from: entry.dueAt)
+            return [entry.chinese, entry.english, entry.ipa, entry.pos, example.english,
+                    example.chinese, date, "\(entry.reviewStage)（\(Self.reviewIntervalsDays[entry.reviewStage])天）", due]
+                .map(Self.cleanExportField)
+        }
+        let attribution: String
+        switch format {
+        case .tsv:
+            attribution = "# 青简生词本 TSV；例句来源：Tatoeba，CC BY 2.0 FR（https://tatoeba.org）"
+            return ([attribution, columns.joined(separator: "\t")] + rows.map { $0.joined(separator: "\t") }).joined(separator: "\n")
+        case .anki:
+            attribution = "# 青简生词本 Anki 导入格式；例句来源：Tatoeba，CC BY 2.0 FR（https://tatoeba.org）"
+            let header = ["#separator:tab", "#html:false", "#columns:中文\t英文释义\t音标\t词性\t英文例句\t例句中文译文\t收藏日期\t复习档位\t下次到期", attribution]
+            return (header + rows.map { $0.joined(separator: "\t") }).joined(separator: "\n")
+        }
     }
 
     @discardableResult

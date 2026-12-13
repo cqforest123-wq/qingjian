@@ -4,6 +4,11 @@
 可选的「网盘：[名称](链接)」一行放 GitHub 下载不方便时的网盘地址，官网单独显示成按钮，不算更新条目。
 发版时 CI 从这里取该版本的说明写进 GitHub Release，并汇总成官网下载页用的 `releases.json`（`tools/release/releases_json.py`）。
 
+## iOS 0.3.9 · 未发布 · stable
+
+- 生词本可导出 TSV 或 Anki 格式，附真实 Tatoeba 例句、复习信息与许可署名
+- 新增复习统计，显示档位分布、到期情况、下一批到期时间与近 7 天收藏数
+
 ## 0.3.4 · 未发布 · stable
 
 ## 0.3.3 · 2026-11-07 · stable

@@ -105,6 +105,22 @@ fn gloss_display_and_commit_english() {
 }
 
 #[test]
+fn wordbook_example_matches_chinese_and_english_exactly() {
+    let st = open();
+    let examples = CString::new("/Volumes/1T/qingjian/apps/ios/data/examples-en.qj").unwrap();
+    assert_eq!(qj_load_examples(st, examples.as_ptr()), 1);
+    let lookup = |zh: &str, en: &str| {
+        let zh = CString::new(zh).unwrap();
+        let en = CString::new(en).unwrap();
+        read_string(|buf, len| qj_wordbook_example(st, zh.as_ptr(), en.as_ptr(), buf, len))
+    };
+    assert_eq!(lookup("你好", "hello"), "Hello!\t你好。");
+    assert_eq!(lookup("谢谢", "hello"), "", "中文词必须同时匹配");
+    assert_eq!(lookup("你好", "goodbye"), "", "英文释义必须同时匹配");
+    qj_destroy(st);
+}
+
+#[test]
 fn gloss_toggle_off_hides_gloss() {
     let st = open();
     let gloss = CString::new("/Volumes/1T/qingjian/apps/ios/data/glossary-en.qj").unwrap();

@@ -545,6 +545,30 @@ pub extern "C" fn qj_load_examples(state: *mut State, examples_path: *const c_ch
     }
 }
 
+/// 按中文词和英文释义精确查询例句，返回 `英文例句\t中文译文`；无匹配时为空串。
+/// 例句表由 Swift 在主 App 导出时懒装，键盘不会调用此接口。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_wordbook_example(
+    state: *mut State,
+    chinese: *const c_char,
+    english: *const c_char,
+    buf: *mut c_char,
+    buf_len: usize,
+) -> usize {
+    let Some(state) = state_mut(&state) else {
+        return 0;
+    };
+    let (Some(chinese), Some(english)) = (cstr_to_string(chinese), cstr_to_string(english)) else {
+        return copy_out("", buf, buf_len);
+    };
+    let example = state
+        .examples
+        .as_ref()
+        .and_then(|table| table.example(&chinese, &english));
+    let text = example.map_or_else(String::new, |(en, zh)| format!("{en}\t{zh}"));
+    copy_out(&text, buf, buf_len)
+}
+
 /// 译词开关（1 开 / 0 关，默认开）。关时候选不再带译文。
 #[unsafe(no_mangle)]
 pub extern "C" fn qj_set_gloss_enabled(state: *mut State, enabled: u8) {

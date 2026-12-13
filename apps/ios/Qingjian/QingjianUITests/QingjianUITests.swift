@@ -8,6 +8,34 @@ final class QingjianUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testWordbookStatisticsAndExportEntry() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        for _ in 0..<8 where !statsLink.exists { app.swipeUp() }
+        XCTAssertTrue(statsLink.waitForExistence(timeout: 10), "复习统计入口应存在")
+        XCTAssertTrue(app.buttons["wordbookExportButton"].exists, "有生词时应显示导出入口")
+        statsLink.tap()
+
+        let total = app.staticTexts["wordbookStatsTotal"]
+        XCTAssertTrue(total.waitForExistence(timeout: 5))
+        let due = Int(app.staticTexts["wordbookStatsDue"].label) ?? -1
+        let notDue = Int(app.staticTexts["wordbookStatsNotDue"].label) ?? -1
+        let stageCounts = (0..<4).map {
+            Int(app.staticTexts["wordbookStatsStage\($0)"].label) ?? -1
+        }
+        let totalCount = Int(total.label) ?? -1
+        XCTAssertGreaterThan(totalCount, 0, "种子生词应计入总数")
+        XCTAssertEqual(due + notDue, totalCount, "到期与未到期之和必须等于总数")
+        XCTAssertEqual(stageCounts.reduce(0, +), totalCount, "各档位之和必须等于总数")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "wordbook-statistics"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// 只验容器 App 进程内的 FFI：字体自检 + nihao 候选/上屏（不依赖系统键盘）。
     func testSelfTestInApp() throws {
         let app = XCUIApplication()

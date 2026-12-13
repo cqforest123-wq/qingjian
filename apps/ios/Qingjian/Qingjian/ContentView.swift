@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// 容器 App 最小功能：放数据说明、开关页（自检）、调试输入框。
@@ -22,6 +23,7 @@ struct ContentView: View {
     @State private var stressInfo = ""
     @State private var wordbook: [QingjianEngine.WordbookEntry] = []
     @State private var wordbookSearch = ""
+    @State private var exportText = ""
 
     private var wordbookDueCount: Int {
         wordbook.filter { $0.isDue() }.count
@@ -161,6 +163,12 @@ struct ContentView: View {
                              : "复习生词（今天没有到期的）")
                     }
                     .accessibilityIdentifier("reviewEntryLink")
+                    NavigationLink {
+                        WordbookStatisticsView()
+                    } label: {
+                        Text("复习统计")
+                    }
+                    .accessibilityIdentifier("wordbookStatisticsLink")
                     TextField("搜中文或英文", text: $wordbookSearch)
                         .accessibilityIdentifier("wordbookSearchField")
                         .textInputAutocapitalization(.never)
@@ -194,11 +202,11 @@ struct ContentView: View {
                         refreshWordbook()
                     }
                     if !wordbook.isEmpty {
-                        ShareLink(
-                            item: QingjianEngine.shared.wordbookExportText(),
-                            subject: Text("青简生词本")
-                        ) {
-                            Text("导出文本")
+                        Menu("导出生词本") {
+                            Button("TSV（带表头）") { prepareExport(.tsv) }
+                                .accessibilityIdentifier("wordbookExportTSVButton")
+                            Button("Anki 导入格式") { prepareExport(.anki) }
+                                .accessibilityIdentifier("wordbookExportAnkiButton")
                         }
                         .accessibilityIdentifier("wordbookExportButton")
                     }
@@ -213,6 +221,13 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("青简")
+            .sheet(isPresented: Binding(
+                get: { !exportText.isEmpty },
+                set: { if !$0 { exportText = "" } }
+            )) {
+                ActivityShareView(text: exportText)
+                    .presentationDetents([.medium, .large])
+            }
             .onAppear {
                 #if DEBUG
                 // UI 测试种子：一条到期一条未到期，验复习队列（Release 不带）
@@ -235,6 +250,10 @@ struct ContentView: View {
 
     private func refreshWordbook() {
         wordbook = QingjianEngine.shared.wordbookEntries()
+    }
+
+    private func prepareExport(_ format: QingjianEngine.WordbookExportFormat) {
+        exportText = QingjianEngine.shared.wordbookExportText(format: format)
     }
 
     private func addPersonal() {
@@ -277,6 +296,74 @@ struct ContentView: View {
         let dir = e.learnDir ?? "（无，学习只在内存）"
         learnInfo = "\(group)\n学习目录：\(dir)"
     }
+}
+
+struct WordbookStatisticsView: View {
+    @State private var entries: [QingjianEngine.WordbookEntry] = []
+    @State private var now = Date()
+
+    private var stats: QingjianEngine.WordbookStatistics {
+        QingjianEngine.wordbookStatistics(entries, now: now)
+    }
+
+    var body: some View {
+        List {
+            if stats.total == 0 {
+                Text("生词本还是空的。打字时长按候选，在释义旁点☆收藏，就能开始复习。")
+                    .accessibilityIdentifier("wordbookStatsEmpty")
+            }
+            Section("概况") {
+                valueRow("生词总数", value: stats.total, id: "wordbookStatsTotal")
+                valueRow("已到期（含逾期）", value: stats.due, id: "wordbookStatsDue")
+                valueRow("未到期", value: stats.notDue, id: "wordbookStatsNotDue")
+                valueRow("最近 7 天收藏", value: stats.savedLastSevenDays, id: "wordbookStatsRecent")
+                HStack {
+                    Text("下一批到期")
+                    Spacer()
+                    Text(stats.nextDueAt.map(Self.dateText) ?? "目前没有尚未到期的生词")
+                        .accessibilityIdentifier("wordbookStatsNextDue")
+                }
+            }
+            Section("掌握分布") {
+                ForEach(QingjianEngine.reviewIntervalsDays.indices, id: \.self) { stage in
+                    valueRow("档位 \(stage)（间隔 \(QingjianEngine.reviewIntervalsDays[stage]) 天）",
+                             value: stats.stages[stage], id: "wordbookStatsStage\(stage)")
+                }
+            }
+        }
+        .navigationTitle("复习统计")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("wordbookStatisticsPage")
+        .onAppear {
+            now = Date()
+            entries = QingjianEngine.shared.wordbookEntries()
+        }
+    }
+
+    private func valueRow(_ title: String, value: Int, id: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text("\(value)").accessibilityIdentifier(id)
+        }
+    }
+
+    private static func dateText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月d日 HH:mm"
+        return formatter.string(from: date)
+    }
+}
+
+private struct ActivityShareView: UIViewControllerRepresentable {
+    let text: String
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 
