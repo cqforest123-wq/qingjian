@@ -135,7 +135,8 @@ fn gloss_detail_second_sense_ipa_and_select() {
     assert!(lines[2].contains("hi"), "第二条应是 hi，实际 {}", lines[2]);
     // 每条释义带生词标记字段；无学习目录不装追踪器，恒为 0
     let f1: Vec<&str> = lines[1].split('\t').collect();
-    assert_eq!(f1.len(), 4, "释义行应有四字段，实际 {}", lines[1]);
+    assert_eq!(f1.len(), 6, "释义行应有六字段（含例句预留两列），实际 {}", lines[1]);
+    assert!(f1[4].is_empty() && f1[5].is_empty(), "例句数据未到位应为空，实际 {}", lines[1]);
     assert_eq!(f1[3], "0", "无学习目录生词标记应为 0，实际 {}", lines[1]);
     // 选第二条释义上屏 hi
     assert_eq!(qj_select_gloss_sense(st, 0, 1), 1);
@@ -160,7 +161,8 @@ fn gloss_detail_fresh_with_learn_dir() {
     let detail = read_string(|b, n| qj_candidate_gloss_detail(st, 0, b, n));
     let lines: Vec<&str> = detail.lines().collect();
     let f1: Vec<&str> = lines[1].split('\t').collect();
-    assert_eq!(f1.len(), 4, "释义行应有四字段，实际 {}", lines[1]);
+    assert_eq!(f1.len(), 6, "释义行应有六字段（含例句预留两列），实际 {}", lines[1]);
+    assert!(f1[4].is_empty() && f1[5].is_empty(), "例句数据未到位应为空，实际 {}", lines[1]);
     assert_eq!(f1[3], "1", "带学习目录时没见过的 hello 应标生词，实际 {}", lines[1]);
     qj_destroy(st);
     let _ = std::fs::remove_dir_all(&dir);

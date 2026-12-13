@@ -374,7 +374,11 @@ final class QingjianUITests: XCTestCase {
         gloss0.press(forDuration: 0.8)
         let collect0 = app.buttons["glossCollect_0"]
         XCTAssertTrue(collect0.waitForExistence(timeout: 5), "收藏按钮没出现")
-        collect0.tap()
+        // 收藏是开关：模拟器里可能已收藏过（上一轮测试留下的），
+        // 已收藏就不再点，避免点成取消。
+        if !collect0.label.contains("已收藏") {
+            collect0.tap()
+        }
         let collected = NSPredicate(format: "label CONTAINS '已收藏'")
         expectation(for: collected, evaluatedWith: collect0)
         waitForExpectations(timeout: 5)

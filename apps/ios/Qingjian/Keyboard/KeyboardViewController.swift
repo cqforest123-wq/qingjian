@@ -299,15 +299,30 @@ final class KeyboardViewController: UIInputViewController {
             }, for: .touchUpInside)
             row.addArrangedSubview(star)
             stack.addArrangedSubview(row)
+
+            // 例句行（结构预留）：核心传了例句才显示，英文在前、中文译文在后。
+            if !sense.exampleTarget.isEmpty {
+                let example = UILabel()
+                example.text = sense.exampleSource.isEmpty
+                    ? sense.exampleTarget
+                    : "\(sense.exampleTarget)\n\(sense.exampleSource)"
+                example.font = .systemFont(ofSize: 13)
+                example.textColor = .secondaryLabel
+                example.numberOfLines = 0
+                example.accessibilityIdentifier = "glossDetailExample_\(senseIndex)"
+                stack.addArrangedSubview(example)
+            }
         }
 
-        // 词库没有例句/搭配字段，如实标注，不编造。
-        let note = UILabel()
-        note.text = "词库暂无例句/搭配"
-        note.font = .systemFont(ofSize: 12)
-        note.textColor = .secondaryLabel
-        note.accessibilityIdentifier = "glossDetailNoExample"
-        stack.addArrangedSubview(note)
+        // 词库暂无例句数据时如实标注，不编造；有例句则不再显示此行。
+        if detail.senses.allSatisfy({ $0.exampleTarget.isEmpty }) {
+            let note = UILabel()
+            note.text = "词库暂无例句/搭配"
+            note.font = .systemFont(ofSize: 12)
+            note.textColor = .secondaryLabel
+            note.accessibilityIdentifier = "glossDetailNoExample"
+            stack.addArrangedSubview(note)
+        }
         detailPanel = panel
     }
 

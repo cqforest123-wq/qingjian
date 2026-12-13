@@ -573,8 +573,10 @@ pub extern "C" fn qj_select_gloss(state: *mut State, index: usize) -> u8 {
 
 /// 第 `index` 个候选的全部释义详情（长按候选的详情面板用）。
 /// 格式：第一行 `候选词\t个人词库标记(0/1)`，之后每条释义一行
-/// `词性缩写\t英文译文\t音标\t生词标记(0/1)`（没有的字段留空；最多两条，
-/// 按常用程度排序）。词库没有例句/搭配字段，详情面板如实标注暂无。
+/// `词性缩写\t英文译文\t音标\t生词标记(0/1)\t例句(学习语言)\t例句译文(中文)`
+/// （没有的字段留空；最多两条，按常用程度排序）。例句两列是结构预留：
+/// 词库暂无例句数据（评估见 docs/plan/example-sentences-eval.md），恒为空，
+/// 详情面板据此如实标注暂无；数据到位后在此填入，协议不再变。
 /// 没译词返回空串。`buf` 为空时只返回需要的字节数。
 #[unsafe(no_mangle)]
 pub extern "C" fn qj_candidate_gloss_detail(
@@ -606,6 +608,8 @@ pub extern "C" fn qj_candidate_gloss_detail(
         out.push_str(sense.pronunciation.as_deref().unwrap_or(""));
         out.push('\t');
         out.push_str(if sense.fresh { "1" } else { "0" });
+        // 例句两列预留（学习语言例句 + 中文译文），数据未到位恒空。
+        out.push_str("\t\t");
     }
     copy_out(&out, buf, buf_len)
 }

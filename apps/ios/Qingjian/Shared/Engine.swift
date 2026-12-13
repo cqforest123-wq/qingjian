@@ -191,6 +191,10 @@ final class QingjianEngine {
         var ipa: String
         /// 生词标记：这条译词还没见过几轮（核心按词汇记录填）。
         var fresh: Bool = false
+        /// 例句（学习语言）与其中文译文。结构预留：词库暂无例句数据，
+        /// 核心恒传空串，面板据此标注暂无；数据到位后直接显示。
+        var exampleTarget: String = ""
+        var exampleSource: String = ""
     }
 
     /// 候选的全部释义详情：候选词、是否个人词条、释义列表（最多两条）。
@@ -209,7 +213,9 @@ final class QingjianEngine {
                 pos: f.count > 0 ? String(f[0]) : "",
                 text: f.count > 1 ? String(f[1]) : "",
                 ipa: f.count > 2 ? String(f[2]) : "",
-                fresh: f.count > 3 && f[3] == "1")
+                fresh: f.count > 3 && f[3] == "1",
+                exampleTarget: f.count > 4 ? String(f[4]) : "",
+                exampleSource: f.count > 5 ? String(f[5]) : "")
         }
         return (String(head[0]), head[1] == "1", senses)
     }
