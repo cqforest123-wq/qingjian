@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 容器 App 最小功能：放数据说明、开关页（自检）、调试输入框。
 /// 真正的打字在键盘扩展里；这里的输入框用来在模拟器里调出键盘。
@@ -111,6 +112,12 @@ struct ContentView: View {
                 Section("个人词库") {
                     Text("自己加的中文→英文，候选译词优先显示你的。加完切回键盘即生效。")
                         .font(.footnote)
+                    NavigationLink {
+                        PersonalGlossaryView()
+                    } label: {
+                        Text("管理个人词库（\(personal.count) 条）")
+                    }
+                    .accessibilityIdentifier("personalManageLink")
                     HStack {
                         TextField("中文词", text: $newWord)
                             .accessibilityIdentifier("personalWordField")
@@ -418,5 +425,251 @@ struct ReviewView: View {
         }
         flipped = false
         index += 1
+    }
+}
+
+
+/// 个人词库管理页：列表/搜索/添加/编辑/删除/导出导入（TSV）。
+/// 文件与键盘共享 App Group，改完键盘下次出现即生效。
+struct PersonalGlossaryView: View {
+    @State private var entries: [(word: String, english: String)] = []
+    @State private var search = ""
+    @State private var newWord = ""
+    @State private var newEnglish = ""
+    @State private var message = ""
+    @State private var editing: (word: String, english: String)?
+    @State private var editWord = ""
+    @State private var editEnglish = ""
+    @State private var showPasteImport = false
+    @State private var pasteText = ""
+    @State private var showFileImport = false
+
+    private var filtered: [(word: String, english: String)] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return entries }
+        return entries.filter {
+            $0.word.contains(q) || $0.english.lowercased().contains(q.lowercased())
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section("添加") {
+                HStack {
+                    TextField("中文词", text: $newWord)
+                        .accessibilityIdentifier("manageWordField")
+                        .autocorrectionDisabled()
+                    TextField("英文", text: $newEnglish)
+                        .accessibilityIdentifier("manageEnglishField")
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("添加") { add() }
+                        .accessibilityIdentifier("manageAddButton")
+                }
+                Text("同词添加会覆盖旧译文。点列表里的条目可编辑或删除。")
+                    .font(.footnote)
+            }
+            Section("全部条目（\(entries.count)）") {
+                TextField("搜中文或英文", text: $search)
+                    .accessibilityIdentifier("personalSearchField")
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if entries.isEmpty {
+                    Text("还没有个人词条，在上面添加，或从下面导入。")
+                        .font(.footnote)
+                        .accessibilityIdentifier("manageEmpty")
+                } else if filtered.isEmpty {
+                    Text("没有搜到「\(search)」")
+                        .font(.footnote)
+                        .accessibilityIdentifier("manageNoResult")
+                }
+                ForEach(filtered, id: \.word) { entry in
+                    Button {
+                        editing = entry
+                        editWord = entry.word
+                        editEnglish = entry.english
+                    } label: {
+                        HStack {
+                            Text(entry.word)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(entry.english)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("manageEntry_\(entry.word)")
+                }
+                .onDelete { offsets in
+                    for i in offsets {
+                        QingjianEngine.shared.personalRemove(word: filtered[i].word)
+                    }
+                    refresh()
+                }
+            }
+            Section("导出导入") {
+                if !entries.isEmpty {
+                    ShareLink(
+                        item: QingjianEngine.shared.personalExportText(),
+                        subject: Text("青简个人词库")
+                    ) {
+                        Text("导出 TSV 文本")
+                    }
+                    .accessibilityIdentifier("personalExportButton")
+                }
+                Button("从文件导入 TSV") { showFileImport = true }
+                    .accessibilityIdentifier("personalImportFileButton")
+                Button("粘贴 TSV 导入") { showPasteImport = true }
+                    .accessibilityIdentifier("personalImportPasteButton")
+                Text("格式：每行「中文词 + 制表符 + 英文」，# 开头是注释。同词覆盖，坏行跳过并报数。")
+                    .font(.footnote)
+                if !message.isEmpty {
+                    Text(message)
+                        .font(.footnote)
+                        .accessibilityIdentifier("manageMessage")
+                }
+            }
+        }
+        .navigationTitle("个人词库")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { refresh() }
+        .sheet(item: Binding(
+            get: { editing.map { EditTarget(word: $0.word, english: $0.english) } },
+            set: { editing = $0.map { ($0.word, $0.english) } }
+        )) { _ in
+            editSheet
+        }
+        .sheet(isPresented: $showPasteImport) {
+            pasteImportSheet
+        }
+        .fileImporter(
+            isPresented: $showFileImport,
+            allowedContentTypes: [.plainText, .text]
+        ) { result in
+            switch result {
+            case .success(let url):
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                if let text = try? String(contentsOf: url, encoding: .utf8) {
+                    importText(text)
+                } else {
+                    message = "没读上这个文件（要 UTF-8 文本）。"
+                }
+            case .failure:
+                message = "没选上文件。"
+            }
+        }
+    }
+
+    private struct EditTarget: Identifiable {
+        var word: String
+        var english: String
+        var id: String { word }
+    }
+
+    private var editSheet: some View {
+        NavigationStack {
+            Form {
+                Section("编辑词条") {
+                    TextField("中文词", text: $editWord)
+                        .accessibilityIdentifier("editWordField")
+                        .autocorrectionDisabled()
+                    TextField("英文", text: $editEnglish)
+                        .accessibilityIdentifier("editEnglishField")
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                Section {
+                    Button("保存", role: .none) { saveEdit() }
+                        .accessibilityIdentifier("editSaveButton")
+                    Button("删除这条", role: .destructive) { deleteEdit() }
+                        .accessibilityIdentifier("editDeleteButton")
+                }
+            }
+            .navigationTitle("编辑词条")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium])
+    }
+
+    private var pasteImportSheet: some View {
+        NavigationStack {
+            Form {
+                Section("粘贴 TSV") {
+                    TextEditor(text: $pasteText)
+                        .frame(minHeight: 160)
+                        .accessibilityIdentifier("pasteImportField")
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Text("每行：中文词 + 制表符 + 英文。")
+                        .font(.footnote)
+                }
+                Section {
+                    Button("导入") {
+                        importText(pasteText)
+                        pasteText = ""
+                        showPasteImport = false
+                    }
+                    .accessibilityIdentifier("pasteImportButton")
+                }
+            }
+            .navigationTitle("粘贴导入")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func refresh() {
+        entries = QingjianEngine.shared.personalEntries()
+    }
+
+    private func add() {
+        let word = newWord.trimmingCharacters(in: .whitespaces)
+        let english = newEnglish.trimmingCharacters(in: .whitespaces)
+        guard !word.isEmpty, !english.isEmpty else {
+            message = "中文词和英文都要填。"
+            return
+        }
+        if QingjianEngine.shared.personalSet(word: word, english: english) {
+            message = "已加：\(word) → \(english)"
+            newWord = ""
+            newEnglish = ""
+            refresh()
+        } else {
+            message = "没存上：个人词库文件不可写（App Group 不可用时键盘与主 App 不共享）。"
+        }
+    }
+
+    private func saveEdit() {
+        guard let old = editing else { return }
+        let word = editWord.trimmingCharacters(in: .whitespaces)
+        let english = editEnglish.trimmingCharacters(in: .whitespaces)
+        guard !word.isEmpty, !english.isEmpty else {
+            message = "中文词和英文都要填。"
+            editing = nil
+            return
+        }
+        if word != old.word {
+            QingjianEngine.shared.personalRemove(word: old.word)
+        }
+        if QingjianEngine.shared.personalSet(word: word, english: english) {
+            message = "已改：\(word) → \(english)"
+        } else {
+            message = "没存上：个人词库文件不可写。"
+        }
+        editing = nil
+        refresh()
+    }
+
+    private func deleteEdit() {
+        guard let old = editing else { return }
+        QingjianEngine.shared.personalRemove(word: old.word)
+        message = "已删：\(old.word)"
+        editing = nil
+        refresh()
+    }
+
+    private func importText(_ text: String) {
+        let r = QingjianEngine.shared.personalImport(text: text)
+        message = "导入完成：\(r.added) 条，跳过 \(r.skipped) 行。"
+        refresh()
     }
 }

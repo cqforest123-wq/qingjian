@@ -545,6 +545,90 @@ final class QingjianUITests: XCTestCase {
         add(shot)
     }
 
+    /// 个人词库管理页：添加、搜索、编辑、粘贴 TSV 导入（坏行跳过报数）、删除。
+    func testPersonalGlossaryManagePage() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let stamp = Int(Date().timeIntervalSince1970) % 100000
+        let word = "管理页\(stamp)"
+        let english = "manage\(stamp)"
+
+        for _ in 0..<8 where !app.buttons["personalManageLink"].exists { app.swipeUp() }
+        let link = app.buttons["personalManageLink"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "个人词库管理入口没出现")
+        link.tap()
+
+        let wordField = app.textFields["manageWordField"]
+        XCTAssertTrue(wordField.waitForExistence(timeout: 10), "管理页中文框没出现")
+        wordField.tap()
+        wordField.typeText(word)
+        let englishField = app.textFields["manageEnglishField"]
+        englishField.tap()
+        englishField.typeText(english)
+        app.buttons["manageAddButton"].tap()
+        let entry = app.buttons["manageEntry_\(word)"]
+        for _ in 0..<4 where !entry.exists { app.swipeUp() }
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "添加的词条应出现在管理页列表")
+
+        // 搜索过滤
+        let search = app.textFields["personalSearchField"]
+        for _ in 0..<4 where !search.exists { app.swipeDown() }
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "搜索框没出现")
+        search.tap()
+        search.typeText(english)
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "搜英文应留下该词条")
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: english.count))
+
+        // 编辑：点条目改英文
+        entry.tap()
+        let editEnglish = app.textFields["editEnglishField"]
+        XCTAssertTrue(editEnglish.waitForExistence(timeout: 5), "编辑页英文框没出现")
+        editEnglish.tap()
+        editEnglish.typeText("x")
+        app.buttons["editSaveButton"].tap()
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "编辑后词条应还在列表")
+        XCTAssertTrue(entry.label.contains(english + "x"),
+                      "编辑后的英文应显示，实际 \(entry.label)")
+
+        // 粘贴 TSV 导入：一好行、一坏行、一注释
+        let importWord = "导入页\(stamp)"
+        for _ in 0..<6 where !app.buttons["personalImportPasteButton"].exists { app.swipeUp() }
+        let pasteButton = app.buttons["personalImportPasteButton"]
+        XCTAssertTrue(pasteButton.waitForExistence(timeout: 5), "粘贴导入按钮没出现")
+        pasteButton.tap()
+        let pasteField = app.textViews["pasteImportField"]
+        XCTAssertTrue(pasteField.waitForExistence(timeout: 5), "粘贴框没出现")
+        pasteField.tap()
+        pasteField.typeText("\(importWord)\timported\(stamp)\n坏行没有制表符\n# 注释行")
+        app.buttons["pasteImportButton"].tap()
+        let message = app.staticTexts["manageMessage"]
+        for _ in 0..<4 where !message.exists { app.swipeUp() }
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "导入结果没出现")
+        XCTAssertTrue(message.label.contains("导入完成：1 条，跳过 1 行"),
+                      "导入应报 1 条跳过 1 行，实际 \(message.label)")
+
+        // 导入的词条可搜到，并能从编辑页删除
+        for _ in 0..<6 where !search.exists { app.swipeDown() }
+        search.tap()
+        search.typeText(importWord)
+        let imported = app.buttons["manageEntry_\(importWord)"]
+        XCTAssertTrue(imported.waitForExistence(timeout: 5), "导入的词条应能搜到")
+        imported.tap()
+        let deleteButton = app.buttons["editDeleteButton"]
+        XCTAssertTrue(deleteButton.waitForExistence(timeout: 5), "删除按钮没出现")
+        deleteButton.tap()
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: imported)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed,
+                       "删除后词条应消失")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "personal-glossary-manage"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     @discardableResult
     private func tapCell(_ app: XCUIApplication, _ name: String) -> Bool {
         // iOS 27 的设置用 collection view；行本身的标识匹配不上时直接点行内文字；

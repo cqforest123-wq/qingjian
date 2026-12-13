@@ -258,6 +258,46 @@ final class QingjianEngine {
         return ok
     }
 
+    /// 个人词库导出文本：每行 `中文词\t英文`（TSV），与导入格式一致，可手改。
+    func personalExportText() -> String {
+        personalEntries().map { "\($0.word)\t\($0.english)" }.joined(separator: "\n")
+    }
+
+    /// 解析导入 TSV：每行 `中文词\t英文`；空行与 # 开头注释跳过；
+    /// 没有制表符或任一侧为空的行算坏行跳过并计数，不猜分隔符。
+    static func personalParseImport(_ text: String)
+        -> (entries: [(word: String, english: String)], skipped: Int) {
+        var entries: [(word: String, english: String)] = []
+        var skipped = 0
+        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard f.count >= 2 else { skipped += 1; continue }
+            let word = f[0].trimmingCharacters(in: .whitespaces)
+            let english = f[1].trimmingCharacters(in: .whitespaces)
+            guard !word.isEmpty, !english.isEmpty else { skipped += 1; continue }
+            entries.append((word, english))
+        }
+        return (entries, skipped)
+    }
+
+    /// 导入 TSV 进个人词库：同词覆盖（与添加一致），坏行跳过。
+    /// 返回成功条数与跳过行数；文件不可写时成功为 0。
+    func personalImport(text: String) -> (added: Int, skipped: Int) {
+        let parsed = Self.personalParseImport(text)
+        var added = 0
+        var skipped = parsed.skipped
+        for entry in parsed.entries {
+            if personalSet(word: entry.word, english: entry.english) {
+                added += 1
+            } else {
+                skipped += 1
+            }
+        }
+        return (added, skipped)
+    }
+
     // MARK: - 生词本（键盘收藏译词，主 App 查看；文件与键盘共享）
 
     /// 生词本一条：中文词、英文、音标、词性、收藏时间，外加复习进度。
