@@ -30,6 +30,10 @@ final class KeyboardViewController: UIInputViewController {
     private var preeditLabel: UILabel!
     private var backspaceTimer: Timer?
     private var didLongPressBackspace = false
+    /// 空格拖动移光标（系统键盘式触控板）：已应用的字符位移与松手后
+    /// 短暂抑制空格上屏的截止时间（拖动松手不该再补一个空格）。
+    private var spacePanAppliedChars = 0
+    private var suppressSpaceTapUntil: Date?
     /// 长按候选的释义详情面板（全部释义+词性+音标，点一条上屏那条英文）。
     private var detailPanel: UIView?
     /// 候选栏容器（上屏学习条盖在它上面）。
@@ -1394,6 +1398,10 @@ final class KeyboardViewController: UIInputViewController {
         }
         space.titleLabel?.font = .systemFont(ofSize: 16)
         space.setTitleColor(palette.secondaryText, for: .normal)
+        // 按住空格左右拖动移光标，和系统键盘一样；组句中不移（空格是选首选）。
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(spacePan(_:)))
+        pan.maximumNumberOfTouches = 1
+        space.addGestureRecognizer(pan)
         row.addArrangedSubview(space)
 
         let ret = makeKeyButton(title: "换行", id: "key_return") { [weak self] in
@@ -1539,7 +1547,42 @@ final class KeyboardViewController: UIInputViewController {
         updateUI()
     }
 
+    /// 空格触控板：横向每拖约 18pt 移一个字符，拖动中空格键变灰示意
+    /// 已进入移光标状态；松手后 0.3 秒内抑制空格上屏，拖动不补空格。
+    /// 只在没组句时生效——组句中空格是选首选，拖动不抢。
+    @objc private func spacePan(_ g: UIPanGestureRecognizer) {
+        guard !engine.isComposing else { return }
+        let button = g.view as? UIButton
+        switch g.state {
+        case .began:
+            spacePanAppliedChars = 0
+        case .changed:
+            let dx = g.translation(in: g.view).x
+            guard abs(dx) > 12 else { return }
+            button?.backgroundColor = palette.functionKey
+            let target = Int(dx / 18)
+            let delta = target - spacePanAppliedChars
+            if delta != 0 {
+                textDocumentProxy.adjustTextPosition(byCharacterOffset: delta)
+                spacePanAppliedChars = target
+            }
+        case .ended, .cancelled, .failed:
+            button?.backgroundColor = palette.key
+            if spacePanAppliedChars != 0 {
+                suppressSpaceTapUntil = Date().addingTimeInterval(0.3)
+                hideCommitStrip()
+            }
+            spacePanAppliedChars = 0
+        default:
+            break
+        }
+    }
+
     private func tapSpace() {
+        if let until = suppressSpaceTapUntil, Date() < until {
+            suppressSpaceTapUntil = nil
+            return
+        }
         if mode == .chinese {
             let detail = engine.glossDetail(0)
             if let committed = engine.space() {

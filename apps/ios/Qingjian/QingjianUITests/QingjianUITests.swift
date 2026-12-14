@@ -1328,6 +1328,45 @@ final class QingjianUITests: XCTestCase {
                       "第 6 个候选应上屏，场内容 \(value)，候选 \(sixthWord)")
     }
 
+    /// 空格触控板：英文模式打 abc，按住空格左拖移光标，再打 x 应落在
+    /// a 与 b 之间（axbc），且拖动松手不补空格。
+    func testSpacePanMovesCursorWithoutInsertingSpace() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "abc")
+        sleep(1)
+        XCTAssertEqual(field.value as? String ?? "", "abc", "英文模式应打出 abc")
+        let space = app.buttons["key_space"]
+        XCTAssertTrue(space.exists && space.isHittable, "空格键应可拖")
+        let start = space.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
+        let end = space.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        start.press(forDuration: 0.3, thenDragTo: end)
+        sleep(1)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "space-pan-cursor"
+        shot.lifetime = .keepAlways
+        add(shot)
+        typeKeys(app, "x")
+        sleep(1)
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value == "axbc" || value == "abxc",
+                      "左拖空格后光标应左移，x 落在中间且不补空格，实际 \(value)")
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {
