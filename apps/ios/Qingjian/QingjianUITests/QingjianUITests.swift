@@ -945,7 +945,7 @@ final class QingjianUITests: XCTestCase {
         if (toggle.value as? String) != "1" {
             tapSwitch(toggle)
         }
-        XCTAssertTrue(app.buttons["clipboardClearButton"].exists, "清空入口应存在")
+        XCTAssertTrue(scrollUntilHittable(app.buttons["clipboardClearButton"], in: app, maxSwipes: 8), "清空入口应存在")
 
         // 启用键盘 + 允许完全访问（读剪贴板的前提）
         let enableProgress = enableKeyboardInSettings()
@@ -962,8 +962,13 @@ final class QingjianUITests: XCTestCase {
         let field = app.textFields["debugField"]
         XCTAssertTrue(scrollUntilHittable(field, in: app), "调试输入框没找到")
         field.tap()
+        if !app.keyboards.element.waitForExistence(timeout: 5)
+            && !app.buttons["key_n"].waitForExistence(timeout: 5) {
+            // 偶发首点没聚焦（滚动刚停），再点一次
+            field.tap()
+        }
         XCTAssertTrue(
-            app.keyboards.element.waitForExistence(timeout: 5)
+            app.keyboards.element.waitForExistence(timeout: 10)
                 || app.buttons["key_n"].waitForExistence(timeout: 5),
             "键盘没弹出来")
         switchToQingjian(app: app)
@@ -1387,7 +1392,9 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "应弹清零确认框")
         confirm.tap()
         let message = app.staticTexts["candidateLearningMessage"]
-        XCTAssertTrue(message.waitForExistence(timeout: 5), "清零后应有结果提示")
+        // List 懒加载：提示行在清零按钮下方，滚到可见才进层级
+        XCTAssertTrue(scrollUntilHittable(message, in: app, maxSwipes: 8),
+                      "清零后应有结果提示")
         XCTAssertTrue(message.label.contains("已清零"),
                       "应明说已清零，实际 \(message.label)")
         XCTAssertTrue(stats.label.contains("已学 0 条"),

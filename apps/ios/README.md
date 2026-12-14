@@ -165,12 +165,16 @@ xcodebuild -scheme Qingjian -destination 'platform=iOS Simulator,name=iPhone 18 
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-模拟器验收（UI 测试）：
+模拟器验收（UI 测试）必须带签名跑（脚本走 build 钥匙串配方）：
 
 ```sh
-xcodebuild -scheme Qingjian -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
-  CODE_SIGNING_ALLOWED=NO test
+apps/ios/scripts/test-sim-signed.sh
+# 只跑一条：apps/ios/scripts/test-sim-signed.sh -only-testing:QingjianUITests/QingjianUITests/testPhraseLibraryAddInsertAndDelete
 ```
+
+无签名（`CODE_SIGNING_ALLOWED=NO`）会剥掉 entitlements，App Group 不共享：
+主 App 写入的短语/词库/剪贴板，键盘扩展读不到，相关 UI 测试必挂
+（2026-12-15 实证：短语测试无签名挂、签名过）。
 
 `testKeyboardEndToEnd`：弹键盘 → 敲 nihao → 首选 `你好` → 点选上屏 →
 输入框内容为 `你好` → 地球仪切走。P2 新增：整句/简拼/纠错/光标/长按删音节/
@@ -179,10 +183,9 @@ xcodebuild -scheme Qingjian -destination 'platform=iOS Simulator,name=iPhone 18 
 ## 已知限制（P2）
 
 - 只做竖屏；横屏不重排。
-- App Group 已声明（`group.com.predestina.qingjian`），模拟器无签名构建
-  无法配给 provision：**已验证不可用**，学习目录退回各进程自己的
-  Application Support（App 与扩展各学各的，不共享）；真机签名构建上
-  是否共享需用户 iPhone 验证（P3）。
+- App Group（`group.com.predestina.qingjian`）在签名构建下模拟器可用
+  （2026-12-15 短语 UI 测试实证主 App→键盘扩展共享）；无签名构建
+  entitlements 被剥、退回各进程自己的存储，不共享。真机共享待装机验证。
 - 真机弹出测试、30 分钟连续打字、常驻内存（phys_footprint）需要用户的 iPhone，P3 做。
 - **Release 构建链接失败（P1 遗留）**：`xcodebuild -configuration Release`
   在 x86_64 切片链接失败（`_qj_select` 等符号找不到），因
