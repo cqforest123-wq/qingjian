@@ -1213,6 +1213,72 @@ final class QingjianUITests: XCTestCase {
             "继续打字后学习条应消失")
     }
 
+    /// 空闲复习条：键盘里收藏你好 hello 后，没在组句时候选栏
+    /// 显示新生词复习（英文先行）；点一下看中文；点「认识」推进；
+    /// 开始打字复习条让位给候选。
+    /// （模拟器无签名构建 App Group 不共享，主 App 种子键盘看不到，
+    /// 所以走键盘自己收藏这条真实路径。）
+    func testIdleReviewStripShowsDueWordAndAdvances() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        // 先收藏：打 nihao 点候选，上屏学习条点收藏（已收藏先取消再收藏，
+        // 保证是没复习过的新生词）
+        typeKeys(app, "nihao")
+        XCTAssertEqual(app.buttons["candidate_0"].label, "你好")
+        app.buttons["candidate_0"].tap()
+        let collect = app.buttons["commitCollect"]
+        XCTAssertTrue(collect.waitForExistence(timeout: 5), "上屏学习条收藏钮没出现")
+        if collect.label.contains("★") {
+            collect.tap()
+            sleep(1)
+        }
+        app.buttons["commitCollect"].tap()
+        XCTAssertTrue(
+            app.buttons["commitCollect"].label.contains("★"), "收藏应成功")
+        // 打一个字母再删掉，学习条消失、回到空闲，复习条应出现
+        typeKeys(app, "x")
+        app.buttons["backspace"].tap()
+        let main = app.buttons["idleStripMain"]
+        XCTAssertTrue(main.waitForExistence(timeout: 5), "空闲复习条没出现")
+        XCTAssertTrue(
+            main.label.contains("新生词") || main.label.contains("待复习"),
+            "应显示新生词/待复习，实际 \(main.label)")
+        XCTAssertTrue(main.label.contains("hello"), "英文应先行显示，实际 \(main.label)")
+        XCTAssertFalse(main.label.contains("你好"), "未点开前不应直接给中文，实际 \(main.label)")
+        main.tap()
+        XCTAssertTrue(
+            app.buttons["idleStripMain"].label.contains("你好"),
+            "点一下应看中文，实际 \(app.buttons["idleStripMain"].label)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "idle-review-strip"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let known = app.buttons["idleKnown"]
+        XCTAssertTrue(known.exists, "认识钮没出现")
+        known.tap()
+        sleep(1)
+        XCTAssertFalse(
+            app.buttons["idleStripMain"].label.contains("hello"),
+            "认识后不应还停在同一条，实际 \(app.buttons["idleStripMain"].label)")
+        typeKeys(app, "nihao")
+        XCTAssertFalse(app.buttons["idleStripMain"].exists, "打字后复习条应让位")
+        XCTAssertEqual(app.buttons["candidate_0"].label, "你好")
+        XCTAssertTrue(app.buttons["gloss_0"].label.contains("hello"))
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {

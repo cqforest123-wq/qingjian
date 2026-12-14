@@ -38,6 +38,13 @@ final class KeyboardViewController: UIInputViewController {
     /// 趁刚打完这个词再看一眼英文；继续打字或 3 秒后自动消失，不挡节奏。
     private var commitStrip: UIView?
     private var commitStripTimer: Timer?
+    /// 空闲复习条：没在组句时候选栏不空着，显示待复习生词
+    /// （英文+音标先行、点一下看中文、认识/忘了直接推进复习），
+    /// 没有到期词时显示每日一词。开始打字立刻让位给候选。
+    private var idleStrip: UIView?
+    private var idleStripKey: String?
+    private var idleRevealed = false
+    private var idleDailyCache: (day: String, word: QingjianEngine.DailyWord?)?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -108,6 +115,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func rebuildRows() {
+        hideIdleStrip()
         hideCommitStrip()
         view.backgroundColor = palette.background
         for v in rootStack.arrangedSubviews {
@@ -344,10 +352,142 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func hideCommitStrip() {
+        let wasShowing = commitStrip != nil
         commitStripTimer?.invalidate()
         commitStripTimer = nil
         commitStrip?.removeFromSuperview()
         commitStrip = nil
+        // 学习条收起后，空闲复习条接回来（仍没在组句时）。
+        if wasShowing { refreshIdleStrip() }
+    }
+
+    // MARK: - 空闲复习条
+
+    private func hideIdleStrip() {
+        idleStrip?.removeFromSuperview()
+        idleStrip = nil
+        idleStripKey = nil
+        idleRevealed = false
+    }
+
+    /// 没在组句、中文模式、上屏学习条不在时才显示。
+    /// 有到期生词优先复习（最久没复习的在前），否则每日一词。
+    private func refreshIdleStrip() {
+        guard let container = candidateBarContainer,
+              mode == .chinese, !engine.isComposing, commitStrip == nil
+        else {
+            if commitStrip == nil { hideIdleStrip() }
+            return
+        }
+        // 到期优先；没有到期的，刚收藏还没复习过的新生词也拿来复习
+        // （收藏后等 1 天才到期太慢，趁热打铁记得牢）。
+        let due = engine.wordbookDueEntries()
+        let fresh = engine.wordbookEntries()
+            .filter { !$0.mastered && $0.reviewStage == 0 && $0.nextReviewAt == nil }
+            .sorted { $0.savedAt > $1.savedAt }
+        if let entry = due.first ?? fresh.first {
+            let label = due.isEmpty ? "新生词" : "待复习\(due.count)"
+            let key = "due:\(entry.id):\(label):\(idleRevealed)"
+            if idleStripKey == key, idleStrip?.superview === container { return }
+            idleStrip?.removeFromSuperview()
+            idleStripKey = key
+            idleStrip = makeIdleStrip(
+                container: container,
+                title: idleRevealed
+                    ? "\(label) · \(entry.english) \(entry.ipa) = \(entry.chinese)"
+                    : "\(label) · \(entry.english) \(entry.ipa) · 点我看中文",
+                mainAction: { [weak self] in
+                    self?.idleRevealed.toggle()
+                    self?.refreshIdleStrip()
+                },
+                review: { [weak self] known in
+                    guard let self else { return }
+                    self.engine.wordbookReview(
+                        chinese: entry.chinese, english: entry.english, known: known)
+                    self.idleRevealed = false
+                    self.idleStripKey = nil
+                    self.refreshIdleStrip()
+                })
+            return
+        }
+        // 没有到期词：每日一词，中英一起显，扫一眼也算学。
+        let day = QingjianEngine.footprintDayKey(Date())
+        if idleDailyCache?.day != day {
+            idleDailyCache = (day, engine.dailyWord())
+        }
+        guard let word = idleDailyCache?.word, !word.english.isEmpty else {
+            hideIdleStrip()
+            return
+        }
+        let key = "daily:\(day):\(word.chinese):\(word.english)"
+        if idleStripKey == key, idleStrip?.superview === container { return }
+        idleStrip?.removeFromSuperview()
+        idleStripKey = key
+        idleStrip = makeIdleStrip(
+            container: container,
+            title: "每日一词 · \(word.chinese)  \(word.english) \(word.ipa)",
+            mainAction: nil, review: nil)
+    }
+
+    private func makeIdleStrip(
+        container: UIView, title: String,
+        mainAction: (() -> Void)?, review: ((Bool) -> Void)?
+    ) -> UIView {
+        let strip = UIView()
+        strip.backgroundColor = palette.candidateBar
+        strip.layer.cornerRadius = 8
+        strip.accessibilityIdentifier = "idleStrip"
+        strip.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(strip)
+        NSLayoutConstraint.activate([
+            strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            strip.topAnchor.constraint(equalTo: container.topAnchor),
+            strip.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.spacing = 8
+        row.alignment = .center
+        row.translatesAutoresizingMaskIntoConstraints = false
+        strip.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: strip.leadingAnchor, constant: 14),
+            row.trailingAnchor.constraint(equalTo: strip.trailingAnchor, constant: -10),
+            row.topAnchor.constraint(equalTo: strip.topAnchor),
+            row.bottomAnchor.constraint(equalTo: strip.bottomAnchor),
+        ])
+        let main = UIButton(type: .system)
+        main.setTitle(title, for: .normal)
+        main.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        main.titleLabel?.adjustsFontSizeToFitWidth = true
+        main.titleLabel?.minimumScaleFactor = 0.7
+        main.titleLabel?.lineBreakMode = .byTruncatingTail
+        main.contentHorizontalAlignment = .leading
+        main.setTitleColor(palette.text, for: .normal)
+        main.accessibilityIdentifier = "idleStripMain"
+        if let mainAction {
+            main.addAction(UIAction { _ in mainAction() }, for: .touchUpInside)
+        } else {
+            main.isUserInteractionEnabled = false
+        }
+        row.addArrangedSubview(main)
+        if let review {
+            for (label, known, id) in [("认识", true, "idleKnown"), ("忘了", false, "idleForgot")] {
+                let b = UIButton(type: .system)
+                b.setTitle(label, for: .normal)
+                b.titleLabel?.font = .systemFont(ofSize: 14)
+                b.backgroundColor = palette.key
+                b.setTitleColor(palette.text, for: .normal)
+                b.layer.cornerRadius = 5
+                b.widthAnchor.constraint(equalToConstant: 56).isActive = true
+                b.heightAnchor.constraint(equalToConstant: 34).isActive = true
+                b.accessibilityIdentifier = id
+                b.addAction(UIAction { _ in review(known) }, for: .touchUpInside)
+                row.addArrangedSubview(b)
+            }
+        }
+        return strip
     }
 
     // MARK: - 长按候选：释义详情面板
@@ -1304,6 +1444,12 @@ final class KeyboardViewController: UIInputViewController {
             } else {
                 cell.layer.shadowOpacity = 0
             }
+        }
+        // 组句中让位给候选；没在组句显示空闲复习条/每日一词。
+        if engine.isComposing || mode != .chinese {
+            hideIdleStrip()
+        } else {
+            refreshIdleStrip()
         }
     }
 }
