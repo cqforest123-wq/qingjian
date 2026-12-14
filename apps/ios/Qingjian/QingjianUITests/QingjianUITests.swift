@@ -74,6 +74,9 @@ final class QingjianUITests: XCTestCase {
         let notDueElement = app.staticTexts["wordbookStatsNotDue"]
         XCTAssertTrue(scrollUntilHittable(notDueElement, in: app), "未到期数应可见")
         let notDue = Int(notDueElement.label) ?? -1
+        let masteredElement = app.staticTexts["wordbookStatsMastered"]
+        XCTAssertTrue(scrollUntilHittable(masteredElement, in: app), "已掌握数应可见")
+        let mastered = Int(masteredElement.label) ?? -1
         let stageElements = (0..<4).map { app.staticTexts["wordbookStatsStage\($0)"] }
         var stageCounts: [Int] = []
         for (index, element) in stageElements.enumerated() {
@@ -81,7 +84,9 @@ final class QingjianUITests: XCTestCase {
             stageCounts.append(Int(element.label) ?? -1)
         }
         XCTAssertGreaterThan(totalCount, 0, "种子生词应计入总数")
-        XCTAssertEqual(due + notDue, totalCount, "到期与未到期之和必须等于总数")
+        XCTAssertGreaterThanOrEqual(mastered, 1, "种子已掌握词应计入已掌握")
+        XCTAssertEqual(due + notDue + mastered, totalCount,
+                       "到期+未到期+已掌握必须等于总数")
         XCTAssertEqual(stageCounts.reduce(0, +), totalCount, "各档位之和必须等于总数")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "wordbook-statistics"
@@ -798,6 +803,54 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(linkAfter.waitForExistence(timeout: 10), "返回后复习入口没找到")
         XCTAssertTrue(linkAfter.label.contains("没有到期的"),
                       "复习后到期数应归零：\(linkAfter.label)")
+    }
+
+    /// 生词复习标记掌握：种子到期词翻卡后点「已掌握」，本轮结束且汇总
+    /// 对账（共答 1 张：已掌握 1）；回生词本到期归零、列表有已掌握徽章，
+    /// 统计已掌握至少 2（种子再见 + 本次你好）。
+    func testReviewMarkMasteredExitsQueue() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let link = app.buttons["reviewEntryLink"]
+        for _ in 0..<8 where !link.exists { app.swipeUp() }
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "复习入口没找到")
+        XCTAssertTrue(link.label.contains("1 个"),
+                      "已掌握的再见不进队列，到期应只有 1 个：\(link.label)")
+        link.tap()
+        XCTAssertTrue(app.staticTexts["reviewChinese"].waitForExistence(timeout: 10),
+                      "复习卡片没出现")
+        app.buttons["reviewCard"].tap()
+        XCTAssertTrue(app.staticTexts["reviewEnglish"].waitForExistence(timeout: 5),
+                      "翻面后英文没出现")
+        let masteredButton = app.buttons["reviewMastered"]
+        XCTAssertTrue(masteredButton.waitForExistence(timeout: 5), "已掌握按钮没出现")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "review-card-mastered"
+        shot.lifetime = .keepAlways
+        add(shot)
+        masteredButton.tap()
+        XCTAssertTrue(app.staticTexts["reviewDone"].waitForExistence(timeout: 5),
+                      "标记掌握后本轮应结束")
+        let summary = app.staticTexts["reviewDoneSummary"]
+        XCTAssertTrue(summary.exists, "完成汇总没出现")
+        XCTAssertTrue(summary.label.contains("共答 1 张卡")
+                      && summary.label.contains("已掌握 1 个"),
+                      "汇总应对账：\(summary.label)")
+        app.buttons["reviewBack"].tap()
+        let linkAfter = app.buttons["reviewEntryLink"]
+        XCTAssertTrue(linkAfter.waitForExistence(timeout: 10), "返回后复习入口没找到")
+        XCTAssertTrue(linkAfter.label.contains("没有到期的"),
+                      "掌握后到期数应归零：\(linkAfter.label)")
+        // 统计页对账：种子再见 + 本次你好，已掌握至少 2
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应可点击")
+        statsLink.tap()
+        let masteredElement = app.staticTexts["wordbookStatsMastered"]
+        XCTAssertTrue(scrollUntilHittable(masteredElement, in: app), "已掌握数应可见")
+        XCTAssertGreaterThanOrEqual(Int(masteredElement.label) ?? -1, 2,
+                                    "已掌握应至少 2（再见+你好）：\(masteredElement.label)")
     }
 
     // MARK: - 辅助

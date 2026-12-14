@@ -50,7 +50,11 @@ struct ContentView: View {
     @State private var keyboardAppearanceMessage = ""
 
     private var wordbookDueCount: Int {
-        wordbook.filter { $0.isDue() }.count
+        wordbook.filter { !$0.mastered && $0.isDue() }.count
+    }
+
+    private var wordbookMasteredCount: Int {
+        wordbook.filter { $0.mastered }.count
     }
 
     private var wordbookFiltered: [QingjianEngine.WordbookEntry] {
@@ -404,7 +408,7 @@ struct ContentView: View {
                     }
                 }
                 Section("生词本") {
-                    Text("打字时长按候选，在释义旁点☆收藏，中文+英文+音标存这里，共 \(wordbook.count) 条，新收藏在最前。收藏后 1 天到期复习，认识依次隔 3、7、15 天，不认识回到 1 天。想起来就翻，不推送、不打卡。")
+                    Text("打字时长按候选，在释义旁点☆收藏，中文+英文+音标存这里，共 \(wordbook.count) 条（已掌握 \(wordbookMasteredCount) 条），新收藏在最前。收藏后 1 天到期复习，认识依次隔 3、7、15 天，不认识回到 1 天；复习卡点「已掌握」就退出队列，长按列表条目可改回。想起来就翻，不推送、不打卡。")
                         .font(.footnote)
                     NavigationLink {
                         ReviewView()
@@ -427,7 +431,12 @@ struct ContentView: View {
                     ForEach(wordbookFiltered) { entry in
                         HStack {
                             Text(entry.chinese)
-                            if entry.isDue() {
+                            if entry.mastered {
+                                Text("已掌握")
+                                    .font(.footnote)
+                                    .foregroundStyle(.green)
+                                    .accessibilityIdentifier("wordbookMasteredBadge_\(entry.chinese)")
+                            } else if entry.isDue() {
                                 Text("到期")
                                     .font(.footnote)
                                     .foregroundStyle(.orange)
@@ -443,6 +452,15 @@ struct ContentView: View {
                             }
                         }
                         .accessibilityIdentifier("wordbookEntry_\(entry.chinese)_\(entry.english)")
+                        .contextMenu {
+                            Button(entry.mastered ? "取消掌握（重新排队复习）" : "标记已掌握") {
+                                _ = QingjianEngine.shared.wordbookSetMastered(
+                                    chinese: entry.chinese, english: entry.english,
+                                    mastered: !entry.mastered)
+                                refreshWordbook()
+                            }
+                            .accessibilityIdentifier("wordbookMasteredToggle_\(entry.chinese)")
+                        }
                     }
                     .onDelete { offsets in
                         for i in offsets {
@@ -697,6 +715,7 @@ struct WordbookStatisticsView: View {
                 valueRow("生词总数", value: stats.total, id: "wordbookStatsTotal")
                 valueRow("已到期（含逾期）", value: stats.due, id: "wordbookStatsDue")
                 valueRow("未到期", value: stats.notDue, id: "wordbookStatsNotDue")
+                valueRow("已掌握（退出复习队列）", value: stats.mastered, id: "wordbookStatsMastered")
                 valueRow("最近 7 天收藏", value: stats.savedLastSevenDays, id: "wordbookStatsRecent")
                 HStack {
                     Text("下一批到期")
@@ -792,6 +811,7 @@ struct ReviewView: View {
     @State private var flipped = false
     @State private var knownCount = 0
     @State private var unknownCount = 0
+    @State private var masteredCount = 0
     @State private var requeued: Set<String> = []
     @State private var loaded = false
     @State private var nextDueAt: Date?
@@ -896,6 +916,10 @@ struct ReviewView: View {
                     Button("认识") { answer(entry, known: true) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("reviewKnown")
+                    Button("已掌握") { markMastered(entry) }
+                        .buttonStyle(.bordered)
+                        .foregroundStyle(.green)
+                        .accessibilityIdentifier("reviewMastered")
                 }
             }
         }
@@ -906,7 +930,8 @@ struct ReviewView: View {
             Text("这一轮复习完了")
                 .font(.title3)
                 .accessibilityIdentifier("reviewDone")
-            Text("认识 \(knownCount) 个，不认识 \(unknownCount) 个。不认识的明天再看，认识的隔得更久再出现。")
+            Text("本轮共答 \(knownCount + unknownCount + masteredCount) 张卡：认识 \(knownCount) 个，不认识 \(unknownCount) 个，已掌握 \(masteredCount) 个。不认识的明天再看，认识的隔得更久再出现，已掌握的不再排队（生词本里长按可改回）。")
+                .accessibilityIdentifier("reviewDoneSummary")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -929,6 +954,15 @@ struct ReviewView: View {
                 queue.append(entry)
             }
         }
+        flipped = false
+        index += 1
+    }
+
+    private func markMastered(_ entry: QingjianEngine.WordbookEntry) {
+        _ = QingjianEngine.shared.wordbookSetMastered(
+            chinese: entry.chinese, english: entry.english,
+            mastered: true, recordReview: true)
+        masteredCount += 1
         flipped = false
         index += 1
     }

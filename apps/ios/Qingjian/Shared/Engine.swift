@@ -96,8 +96,9 @@ final class QingjianEngine {
     }
 
     static func dailyWordbookCandidates(_ entries: [WordbookEntry], date: Date) -> [WordbookEntry] {
-        let preferred = entries.filter { $0.reviewStage == 0 || $0.isDue(now: date) }
-        return preferred.isEmpty ? entries : preferred
+        let unmastered = entries.filter { !$0.mastered }
+        let preferred = unmastered.filter { $0.reviewStage == 0 || $0.isDue(now: date) }
+        return preferred.isEmpty ? unmastered : preferred
     }
 
     func dailyWord(date: Date = Date()) -> DailyWord? {
@@ -561,6 +562,9 @@ final class QingjianEngine {
         var reviewStage: Int = 0
         /// 下次到期时间；nil 表示还没复习过，按收藏时间 +1 天算。
         var nextReviewAt: Date?
+        /// 已掌握：复习卡或生词本里手动标记，退出到期队列与每日一词，
+        /// 仍留在生词本可查、可取消掌握（取消后按原到期时间重新排队）。
+        var mastered: Bool = false
         var id: String { chinese + "\t" + english.lowercased() }
         var dueAt: Date {
             nextReviewAt ?? savedAt.addingTimeInterval(86400)
@@ -575,6 +579,7 @@ final class QingjianEngine {
         let total: Int
         let due: Int
         let notDue: Int
+        let mastered: Int
         let stages: [Int]
         let nextDueAt: Date?
         let savedLastSevenDays: Int
@@ -587,11 +592,14 @@ final class QingjianEngine {
             let stage = min(max(entry.reviewStage, 0), reviewIntervalsDays.count - 1)
             stages[stage] += 1
         }
-        let due = entries.filter { $0.isDue(now: now) }.count
-        let next = entries.map(\.dueAt).filter { $0 > now }.min()
+        // 对账：总数 = 已到期 + 未到期 + 已掌握（已掌握不进到期口径）。
+        let mastered = entries.filter { $0.mastered }.count
+        let due = entries.filter { !$0.mastered && $0.isDue(now: now) }.count
+        let next = entries.filter { !$0.mastered }.map(\.dueAt).filter { $0 > now }.min()
         let since = now.addingTimeInterval(-7 * 86400)
         let recent = entries.filter { $0.savedAt >= since && $0.savedAt <= now }.count
-        return WordbookStatistics(total: entries.count, due: due, notDue: entries.count - due,
+        return WordbookStatistics(total: entries.count, due: due,
+                                  notDue: entries.count - due - mastered, mastered: mastered,
                                   stages: stages, nextDueAt: next, savedLastSevenDays: recent)
     }
 
@@ -611,7 +619,8 @@ final class QingjianEngine {
         else { return [] }
         return raw.split(separator: "\n").compactMap { line -> WordbookEntry? in
             let f = line.split(separator: "\t", omittingEmptySubsequences: false)
-            // 旧格式 5 列（无复习进度）；新格式 7 列，多复习档位与下次到期。
+            // 旧格式 5 列（无复习进度）；7 列多复习档位与下次到期；
+            // 8 列再多已掌握标记（1/0）。旧文件缺列按未掌握读，不迁移。
             guard f.count >= 5, let epoch = Double(f[0]) else { return nil }
             var entry = WordbookEntry(
                 chinese: String(f[1]), english: String(f[2]),
@@ -621,6 +630,7 @@ final class QingjianEngine {
                 entry.reviewStage = min(max(stage, 0), Self.reviewIntervalsDays.count - 1)
                 entry.nextReviewAt = next > 0 ? Date(timeIntervalSince1970: next) : nil
             }
+            if f.count >= 8 { entry.mastered = f[7] == "1" }
             return entry
         }.sorted { $0.savedAt > $1.savedAt }
     }
@@ -667,7 +677,8 @@ final class QingjianEngine {
             [String($0.savedAt.timeIntervalSince1970), clean($0.chinese),
              clean($0.english), clean($0.ipa), clean($0.pos),
              String($0.reviewStage),
-             String($0.nextReviewAt?.timeIntervalSince1970 ?? 0)]
+             String($0.nextReviewAt?.timeIntervalSince1970 ?? 0),
+             $0.mastered ? "1" : "0"]
                 .joined(separator: "\t")
         }.joined(separator: "\n") + (entries.isEmpty ? "" : "\n")
         do {
@@ -680,13 +691,29 @@ final class QingjianEngine {
 
     /// 已到期的生词，按到期时间先后（最久没复习的在最前）。
     func wordbookDueEntries(now: Date = Date()) -> [WordbookEntry] {
-        wordbookEntries().filter { $0.isDue(now: now) }
+        wordbookEntries().filter { !$0.mastered && $0.isDue(now: now) }
             .sorted { $0.dueAt < $1.dueAt }
     }
 
     /// 下一批生词的到期时间（没有生词返回 nil）。复习页无到期词时明说用。
     func wordbookNextDueAt(now: Date = Date()) -> Date? {
-        wordbookEntries().map(\.dueAt).filter { $0 > now }.min()
+        wordbookEntries().filter { !$0.mastered }.map(\.dueAt).filter { $0 > now }.min()
+    }
+
+    /// 标记/取消已掌握并落盘。掌握后退出到期队列；取消后按原到期时间
+    /// 重新排队（到期时间不改，多半立刻到期，如实如此）。
+    /// 复习卡里标记时 recordReview=true，计一次复习足迹；列表里改不计。
+    @discardableResult
+    func wordbookSetMastered(chinese: String, english: String, mastered: Bool,
+                             recordReview: Bool = false, now: Date = Date()) -> WordbookEntry? {
+        var entries = wordbookEntries()
+        guard let i = entries.firstIndex(where: {
+            $0.chinese == chinese && $0.english.lowercased() == english.lowercased()
+        }) else { return nil }
+        entries[i].mastered = mastered
+        guard wordbookSave(entries) else { return nil }
+        if recordReview { recordFootprint(.review, now: now) }
+        return entries[i]
     }
 
     /// 复习一条并落盘：认识推进一档（1→3→7→15 天，封顶保持 15），
@@ -717,6 +744,7 @@ final class QingjianEngine {
         var entries = wordbookEntries().filter {
             !($0.chinese == "你好" && $0.english.lowercased() == "hello")
                 && !($0.chinese == "谢谢" && $0.english.lowercased() == "thank")
+                && !($0.chinese == "再见" && $0.english.lowercased() == "bye")
         }
         entries.append(WordbookEntry(
             chinese: "你好", english: "hello", ipa: "/həˈloʊ/", pos: "int.",
@@ -726,6 +754,12 @@ final class QingjianEngine {
             chinese: "谢谢", english: "thank", ipa: "/θæŋk/", pos: "v.",
             savedAt: now, reviewStage: 0,
             nextReviewAt: now.addingTimeInterval(86400)))
+        // 已掌握且早已到期：不应进复习队列，统计单列对账。
+        entries.append(WordbookEntry(
+            chinese: "再见", english: "bye", ipa: "/baɪ/", pos: "int.",
+            savedAt: now.addingTimeInterval(-30 * 86400),
+            reviewStage: 3, nextReviewAt: now.addingTimeInterval(-86400),
+            mastered: true))
         _ = wordbookSave(entries)
     }
 
@@ -743,13 +777,14 @@ final class QingjianEngine {
     }
 
     func wordbookExportText(format: WordbookExportFormat) -> String {
-        let columns = ["中文", "英文释义", "音标", "词性", "英文例句", "例句中文译文", "收藏日期", "复习档位", "下次到期"]
+        let columns = ["中文", "英文释义", "音标", "词性", "英文例句", "例句中文译文", "收藏日期", "复习档位", "下次到期", "已掌握"]
         let rows = wordbookEntries().map { entry in
             let example = wordbookExample(chinese: entry.chinese, english: entry.english)
             let date = ISO8601DateFormatter().string(from: entry.savedAt)
             let due = ISO8601DateFormatter().string(from: entry.dueAt)
             return [entry.chinese, entry.english, entry.ipa, entry.pos, example.english,
-                    example.chinese, date, "\(entry.reviewStage)（\(Self.reviewIntervalsDays[entry.reviewStage])天）", due]
+                    example.chinese, date, "\(entry.reviewStage)（\(Self.reviewIntervalsDays[entry.reviewStage])天）", due,
+                    entry.mastered ? "是" : "否"]
                 .map(Self.cleanExportField)
         }
         let attribution: String
