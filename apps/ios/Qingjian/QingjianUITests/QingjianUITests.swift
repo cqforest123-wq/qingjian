@@ -1123,6 +1123,58 @@ final class QingjianUITests: XCTestCase {
 
     /// 学习语言预留：英语可选且已选中，日语词库未备置灰不可选；
     /// 诊断里应报学习语言。日语词库到位后本测试改验真切换。
+    func testCandidateLearningStatsClearAndToggle() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_LEARNING"] = "1"
+        app.launch()
+
+        // 种子：词 2 个（选过 8 次）+ 拼音选择 1 + 上下文 1 + 自造词 1 = 5 条
+        let stats = app.staticTexts["candidateLearningStats"]
+        XCTAssertTrue(scrollUntilHittable(stats, in: app, maxSwipes: 32),
+                      "候选排序学习条数应可见")
+        XCTAssertTrue(stats.label.contains("已学 5 条"),
+                      "种子条数应对账为 5，实际 \(stats.label)")
+        XCTAssertTrue(stats.label.contains("词 2 个（累计选过 8 次）"),
+                      "词条数与次数应对账，实际 \(stats.label)")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "candidate-learning"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        // 清零：确认框后条数归零并明说
+        let clear = app.buttons["candidateLearningClearButton"]
+        XCTAssertTrue(scrollUntilHittable(clear, in: app, maxSwipes: 32),
+                      "清零按钮应可点击")
+        clear.tap()
+        let confirm = app.buttons.matching(identifier: "candidateLearningClearConfirm").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "应弹清零确认框")
+        confirm.tap()
+        let message = app.staticTexts["candidateLearningMessage"]
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "清零后应有结果提示")
+        XCTAssertTrue(message.label.contains("已清零"),
+                      "应明说已清零，实际 \(message.label)")
+        XCTAssertTrue(stats.label.contains("已学 0 条"),
+                      "清零后条数应归零，实际 \(stats.label)")
+
+        // 关学习开关，重启后仍是关；最后打开恢复默认
+        let toggle = app.switches["candidateLearningToggle"]
+        XCTAssertTrue(scrollUntilHittable(toggle, in: app, maxSwipes: 32),
+                      "学习开关应可点击")
+        if (toggle.value as? String) == "1" { tapSwitch(toggle) }
+        XCTAssertEqual(toggle.value as? String, "0", "开关应能关掉")
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_LEARNING"] = "0"
+        app.launch()
+        let toggleAfter = app.switches["candidateLearningToggle"]
+        XCTAssertTrue(scrollUntilHittable(toggleAfter, in: app, maxSwipes: 32),
+                      "重启后学习开关应可见")
+        XCTAssertEqual(toggleAfter.value as? String, "0", "关学习应跨重启保留")
+        tapSwitch(toggleAfter)
+        XCTAssertEqual(toggleAfter.value as? String, "1", "开关应能重新打开")
+    }
+
     func testLearningLanguageReservedJapaneseUnavailable() throws {
         let app = XCUIApplication()
         app.terminate()

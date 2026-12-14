@@ -250,6 +250,7 @@ final class QingjianEngine {
         }
         // 音标表懒装：只有长按候选看详情时才用，不占键盘常驻内存。
         applyGlossPref()
+        applyLearningPref()
         applyFuzzyPref()
         applyShuangpinPref()
         applyTraditionalPref()
@@ -277,6 +278,41 @@ final class QingjianEngine {
     func applyTraditionalPref() {
         guard let state else { return }
         qj_set_traditional(state, Self.traditionalCodePref)
+    }
+
+    /// 本进程上次见到的清零代次（见 CandidateLearning.generationKey）。
+    private var lastLearningGeneration = CandidateLearning.generation
+
+    /// 把候选排序学习开关同步进引擎（键盘每次出现时调）。
+    func applyLearningPref() {
+        guard let state else { return }
+        qj_set_learning(state, CandidateLearning.isEnabled ? 1 : 0)
+    }
+
+    /// 清空全部候选排序学习（主 App「清零」）：本进程内存与落盘文件一起清，
+    /// 再把清零代次 +1，通知键盘扩展下次出现时清它内存里的旧表。
+    /// 个人词库、生词本、常用短语、剪贴板历史都不动。
+    func clearCandidateLearning() {
+        guard let state else { return }
+        qj_clear_learning(state)
+        CandidateLearning.bumpGeneration()
+        lastLearningGeneration = CandidateLearning.generation
+    }
+
+    /// 键盘出现时调：主 App 清过零（代次变了）就清本进程内存里的旧表，
+    /// 免得下次落盘把已清掉的数据写回来。没开完全访问时读不到共享
+    /// 代次，这一步自然不生效（主 App 文案已如实说明）。
+    func syncCandidateLearningGeneration() {
+        let generation = CandidateLearning.generation
+        guard generation != lastLearningGeneration else { return }
+        lastLearningGeneration = generation
+        guard let state else { return }
+        qj_clear_learning(state)
+    }
+
+    /// 已学条数（读学习目录文件；目录拿不到时全 0，不编造）。
+    func candidateLearningStats() -> CandidateLearning.Stats {
+        CandidateLearning.stats(learnDir: learnDir)
     }
 
     /// 重读个人词库文件（主 App 增删后，键盘每次出现时调）。

@@ -290,6 +290,32 @@ pub extern "C" fn qj_flush(state: *mut State) {
     state.engine.flush_learning();
 }
 
+/// 候选排序学习开关（0.3.18）：关掉后不再记词频 / 用户词 / 个人 n-gram /
+/// 敲错表，已学的照常参与排序（引擎 `set_learning` 语义）；壳把偏好存
+/// App Group defaults，键盘每次出现时同步。没开完全访问时键盘读不到
+/// 共享偏好，开关传不过去——主 App 文案如实说明。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_set_learning(state: *mut State, enabled: u8) {
+    let Some(state) = state_mut(&state) else {
+        return;
+    };
+    state.engine.set_learning(enabled != 0);
+}
+
+/// 清空全部候选排序学习记录（0.3.18）：内存各表立刻清、空表落盘，
+/// 重启不会回来。个人词库（译词）与生词本不在此列。
+/// 另一进程（键盘扩展）内存里还有旧表：壳用 App Group 里的清零代次
+/// 通知它在下次出现时同样清内存，免得它下次落盘把旧数据写回来。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_clear_learning(state: *mut State) {
+    let Some(state) = state_mut(&state) else {
+        return;
+    };
+    state.engine.clear_learning();
+    state.engine.flush_learning();
+    state.refresh();
+}
+
 /// 喂一个字符（Unicode 标量值）。返回 1 表示已收下。
 #[unsafe(no_mangle)]
 pub extern "C" fn qj_push(state: *mut State, ch: u32) -> u8 {

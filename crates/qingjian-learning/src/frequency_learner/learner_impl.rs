@@ -294,6 +294,28 @@ impl Learner for FrequencyLearner {
         true
     }
 
+    fn clear_all(&mut self) {
+        // 各张表全清、落盘路径与衰减配置保留；脏标记全置位，
+        // 下次 flush 把空表写回原文件，旧记录不会在重启后回来。
+        self.code_words.clear();
+        self.counts.clear();
+        self.words.clear();
+        self.user_dictionary = None;
+        self.ngram = qingjian_core::sentence::UserNgram::default();
+        self.choices.clear();
+        self.english.clear();
+        self.english_list = None;
+        self.typos.clear();
+        self.demoted.clear();
+        self.dirty = true;
+        self.words_dirty = true;
+        self.ngram_dirty = true;
+        self.choices_dirty = true;
+        self.english_dirty = true;
+        self.typos_dirty = true;
+        self.demoted_dirty = true;
+    }
+
     fn flush(&mut self) {
         let Some(path) = self.path.clone() else {
             return;

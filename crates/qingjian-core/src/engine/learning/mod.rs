@@ -283,6 +283,17 @@ impl Engine {
         forgotten
     }
 
+    /// 清空全部候选排序学习记录（用户在设置里点「清零」）：内存里的各张表
+    /// 立刻清掉，缓存与上文一起作废；文件由之后的 `flush_learning` 写回空表。
+    /// 个人词库（译词）、生词本、输入日志与统计不在此列。
+    pub fn clear_learning(&mut self) {
+        self.learner.clear_all();
+        self.forget_span_cache();
+        *self.correction_cache.borrow_mut() = None;
+        self.chain.reset();
+        self.recent_commits.clear();
+    }
+
     /// 把学习数据与输入日志落盘。壳在停用输入法时调，激活期间也可以定时调（进程被杀时少丢）：
     /// 落盘不改学习状态，所以不像 [`Self::learner_mut`] 那样作废格子缓存。
     pub fn flush_learning(&mut self) {

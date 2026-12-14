@@ -8,12 +8,14 @@
 
 /* Begin PBXBuildFile section */
 		0026E34CDC7522CB82BAB76B /* SymbolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5169B520B642DA67F817ADF6 /* SymbolCatalog.swift */; };
+		093FA1551911CB6580E1718C /* CandidateLearning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06F7335C636224E1B0E02F85 /* CandidateLearning.swift */; };
 		372BB392D96CF299ACD0FE0D /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40BD33AF2B9E03DA1EC5A1E /* KeyboardViewController.swift */; };
 		3A81C50366F46E2CC44DC152 /* dict.qj in Resources */ = {isa = PBXBuildFile; fileRef = CC8C137EF71446F275EC3320 /* dict.qj */; };
 		3E5EF7CA72FDE76493ADEFF7 /* glossary-en.qj in Resources */ = {isa = PBXBuildFile; fileRef = 0A04F87A93834FD12D561272 /* glossary-en.qj */; };
 		4393B8B34E3AEDC4F330C9BC /* lm-top8.qj in Resources */ = {isa = PBXBuildFile; fileRef = 25C6F9D59E0875985CB620D8 /* lm-top8.qj */; };
 		45AB22CA63C51E3CE9A95268 /* QingjianApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27248420F712B5A4E37900D9 /* QingjianApp.swift */; };
 		4FE7AB90D524072C347DC2EE /* QingjianUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD4B7E72844895B2DDA1144B /* QingjianUITests.swift */; };
+		5349F0CDC7D1E490CCE5DC0F /* PhraseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 560B24C758071694AAA24AEF /* PhraseLibrary.swift */; };
 		7BD2C0D34AA8D4BE6DF109E0 /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7D2D6312C36DD7FF3D10C /* Engine.swift */; };
 		83AD8E964F00D608D3D4C8F1 /* examples-en.qj in Resources */ = {isa = PBXBuildFile; fileRef = C0873B17280CB56860D5BEFC /* examples-en.qj */; };
 		865347EE3F1046DA9FFE0B99 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 58A27ACBBB92FA0F3B83D794 /* Assets.xcassets */; };
@@ -21,13 +23,13 @@
 		9EF62FA7A23E54F35AF17636 /* SymbolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5169B520B642DA67F817ADF6 /* SymbolCatalog.swift */; };
 		A74FEB2E212C461226CE24B9 /* KeyboardAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4F0D9D549403C79F4BBC94 /* KeyboardAppearance.swift */; };
 		AEB42C018243CDC7B1BFA365 /* ClipboardHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546ABBFEA95E2959C2568BA8 /* ClipboardHistory.swift */; };
-		9BE255F2AFCF49359F950CD9 /* PhraseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CA6A6FF69974AB8AEAE784A /* PhraseLibrary.swift */; };
 		B45CC8560C0A9EE14F87D51F /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7D2D6312C36DD7FF3D10C /* Engine.swift */; };
 		BAE6564A233AE35EB2B8B42E /* english-ipa.qj in Resources */ = {isa = PBXBuildFile; fileRef = E9A56E07AA40456BE0B653A6 /* english-ipa.qj */; };
 		CBBCE019306724A4D57C5937 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E3ECC148C80BFBD465D93C /* ContentView.swift */; };
 		D9A324917AD2DB0609174188 /* QingjianKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 09124BFA8DAC92EB2FBD1C42 /* QingjianKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E16DC5F5E8D4B9BCEE790980 /* ClipboardHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546ABBFEA95E2959C2568BA8 /* ClipboardHistory.swift */; };
-		0B0D203774174D79ACC99BD6 /* PhraseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CA6A6FF69974AB8AEAE784A /* PhraseLibrary.swift */; };
+		F796D962AA6DC834402227AE /* CandidateLearning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06F7335C636224E1B0E02F85 /* CandidateLearning.swift */; };
+		FDF388155A972809BA857E5A /* PhraseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 560B24C758071694AAA24AEF /* PhraseLibrary.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -62,6 +64,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		06F7335C636224E1B0E02F85 /* CandidateLearning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CandidateLearning.swift; sourceTree = "<group>"; };
 		09124BFA8DAC92EB2FBD1C42 /* QingjianKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = QingjianKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A04F87A93834FD12D561272 /* glossary-en.qj */ = {isa = PBXFileReference; path = "glossary-en.qj"; sourceTree = "<group>"; };
 		1B2529F4CDE399F7F58D4957 /* Keyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Keyboard.entitlements; sourceTree = "<group>"; };
@@ -72,7 +75,7 @@
 		5169B520B642DA67F817ADF6 /* SymbolCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SymbolCatalog.swift; sourceTree = "<group>"; };
 		53D7D2D6312C36DD7FF3D10C /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
 		546ABBFEA95E2959C2568BA8 /* ClipboardHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistory.swift; sourceTree = "<group>"; };
-		9CA6A6FF69974AB8AEAE784A /* PhraseLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhraseLibrary.swift; sourceTree = "<group>"; };
+		560B24C758071694AAA24AEF /* PhraseLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhraseLibrary.swift; sourceTree = "<group>"; };
 		58A27ACBBB92FA0F3B83D794 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		64D9EBCED56D78D6D359FBA4 /* QingjianFFI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = QingjianFFI.h; sourceTree = "<group>"; };
 		A40BD33AF2B9E03DA1EC5A1E /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
@@ -133,10 +136,11 @@
 		CFE81E3EF6363579AA8F986C /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				06F7335C636224E1B0E02F85 /* CandidateLearning.swift */,
 				546ABBFEA95E2959C2568BA8 /* ClipboardHistory.swift */,
-				9CA6A6FF69974AB8AEAE784A /* PhraseLibrary.swift */,
 				53D7D2D6312C36DD7FF3D10C /* Engine.swift */,
 				DF4F0D9D549403C79F4BBC94 /* KeyboardAppearance.swift */,
+				560B24C758071694AAA24AEF /* PhraseLibrary.swift */,
 				64D9EBCED56D78D6D359FBA4 /* QingjianFFI.h */,
 				5169B520B642DA67F817ADF6 /* SymbolCatalog.swift */,
 			);
@@ -327,11 +331,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F796D962AA6DC834402227AE /* CandidateLearning.swift in Sources */,
 				E16DC5F5E8D4B9BCEE790980 /* ClipboardHistory.swift in Sources */,
-				9BE255F2AFCF49359F950CD9 /* PhraseLibrary.swift in Sources */,
 				7BD2C0D34AA8D4BE6DF109E0 /* Engine.swift in Sources */,
 				A74FEB2E212C461226CE24B9 /* KeyboardAppearance.swift in Sources */,
 				372BB392D96CF299ACD0FE0D /* KeyboardViewController.swift in Sources */,
+				5349F0CDC7D1E490CCE5DC0F /* PhraseLibrary.swift in Sources */,
 				0026E34CDC7522CB82BAB76B /* SymbolCatalog.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -340,11 +345,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				093FA1551911CB6580E1718C /* CandidateLearning.swift in Sources */,
 				AEB42C018243CDC7B1BFA365 /* ClipboardHistory.swift in Sources */,
-				0B0D203774174D79ACC99BD6 /* PhraseLibrary.swift in Sources */,
 				CBBCE019306724A4D57C5937 /* ContentView.swift in Sources */,
 				B45CC8560C0A9EE14F87D51F /* Engine.swift in Sources */,
 				96036D6EBFC033DBB37B9257 /* KeyboardAppearance.swift in Sources */,
+				FDF388155A972809BA857E5A /* PhraseLibrary.swift in Sources */,
 				45AB22CA63C51E3CE9A95268 /* QingjianApp.swift in Sources */,
 				9EF62FA7A23E54F35AF17636 /* SymbolCatalog.swift in Sources */,
 			);
@@ -427,7 +433,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -437,7 +443,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.17;
+				MARKETING_VERSION = 0.3.18;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;
@@ -474,7 +480,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -484,7 +490,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.17;
+				MARKETING_VERSION = 0.3.18;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;

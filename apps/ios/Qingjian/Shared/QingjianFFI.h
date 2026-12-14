@@ -11,6 +11,10 @@ void *qj_create(const char *dict_path, const char *lm_path);
 void *qj_create_with_learn_dir(const char *dict_path, const char *lm_path, const char *learn_dir);
 void qj_destroy(void *state);
 void qj_flush(void *state);
+// 候选排序学习开关：0 关（不再记新选择，已学的仍参与排序），非 0 开。
+void qj_set_learning(void *state, uint8_t enabled);
+// 清空全部候选排序学习记录（内存各表 + 落盘空表）；个人词库/生词本不动。
+void qj_clear_learning(void *state);
 uint8_t qj_push(void *state, uint32_t ch);
 uint8_t qj_backspace(void *state);
 uint8_t qj_delete_syllable(void *state);

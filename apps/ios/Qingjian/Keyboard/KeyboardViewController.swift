@@ -48,6 +48,8 @@ final class KeyboardViewController: UIInputViewController {
         rebuildRows()
         // 主 App 里改的译词、模糊音、双拼方案、简繁输出与个人词库，键盘出现时同步。
         engine.applyGlossPref()
+        engine.applyLearningPref()
+        engine.syncCandidateLearningGeneration()
         engine.applyFuzzyPref()
         engine.applyShuangpinPref()
         engine.applyTraditionalPref()

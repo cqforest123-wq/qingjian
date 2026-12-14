@@ -104,6 +104,12 @@ impl CodeWords {
         }
     }
 
+    pub fn clear(&mut self) {
+        self.words.clear();
+        self.tables.clear();
+        self.dirty = true;
+    }
+
     pub fn save(&mut self, path: &Path) -> Result<(), LearningError> {
         write_atomic(path, |file| {
             writeln!(file, "# 青简形码用户词：方案\\t词\\t编码")?;

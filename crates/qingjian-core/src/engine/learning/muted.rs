@@ -187,6 +187,11 @@ impl Learner for MutedLearner {
         self.inner.demotion(input, text)
     }
 
+    // 清零与删词一样是用户明确要求的管理操作，私密/关学习中照做
+    fn clear_all(&mut self) {
+        self.inner.clear_all();
+    }
+
     fn flush(&mut self) {
         self.inner.flush();
     }

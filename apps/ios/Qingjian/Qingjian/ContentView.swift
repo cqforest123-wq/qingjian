@@ -21,6 +21,10 @@ struct ContentView: View {
     @State private var clipboardEnabled = ClipboardHistory.isEnabled
     @State private var clipboardCount = ClipboardHistory.count()
     @State private var clipboardMessage = ""
+    @State private var learningEnabled = CandidateLearning.isEnabled
+    @State private var learningStats = CandidateLearning.Stats()
+    @State private var learningMessage = ""
+    @State private var showClearLearningConfirm = false
     @State private var phrases: [String] = []
     @State private var newPhrase = ""
     @State private var phraseMessage = ""
@@ -309,6 +313,43 @@ struct ContentView: View {
                         phraseMessage = "已删除，键盘面板里同步消失。"
                     }
                 }
+                Section("候选排序学习") {
+                    Toggle("记住我选过的词", isOn: $learningEnabled)
+                        .accessibilityIdentifier("candidateLearningToggle")
+                        .onChange(of: learningEnabled) { _, enabled in
+                            CandidateLearning.isEnabled = enabled
+                            QingjianEngine.shared.applyLearningPref()
+                            learningMessage = enabled
+                                ? "已开学习，选过的候选会慢慢排到前面。"
+                                : "已关学习，不再记新选择；已学的仍参与排序，连已学的一起去掉用下面的清零。"
+                        }
+                    Text("打字时选过的候选会被记住：同一拼音下选过的词下次排前面，常连着打的词也会提前。只存本机、不联网。完全访问口径：学习本身不用开完全访问也能记，但记录存在与主 App 共享的目录里，键盘没开「允许完全访问」时进不了共享目录、只能在自己沙盒里学——这里的条数、开关和清零只作用于共享目录那份，传不到没开完全访问的键盘；开了完全访问，两边是同一份。")
+                        .font(.footnote)
+                    Text("已学 \(learningStats.totalEntries) 条：词 \(learningStats.wordEntries) 个（累计选过 \(learningStats.wordSelections) 次）· 拼音选择 \(learningStats.choiceEntries) 条 · 上下文 \(learningStats.ngramEntries) 条 · 自造词 \(learningStats.userWords) 个\(learningStats.otherEntries > 0 ? " · 其他 \(learningStats.otherEntries) 条" : "")")
+                        .font(.footnote)
+                        .accessibilityIdentifier("candidateLearningStats")
+                    Button("清零学习记录", role: .destructive) {
+                        showClearLearningConfirm = true
+                    }
+                    .accessibilityIdentifier("candidateLearningClearButton")
+                    .confirmationDialog("清零学习记录？", isPresented: $showClearLearningConfirm,
+                                        titleVisibility: .visible) {
+                        Button("清零", role: .destructive) {
+                            QingjianEngine.shared.clearCandidateLearning()
+                            learningStats = QingjianEngine.shared.candidateLearningStats()
+                            learningMessage = "已清零，候选回到默认排序；个人词库、生词本、常用短语和剪贴板历史没动。键盘下次出现时同步清掉它内存里的旧记录。"
+                        }
+                        .accessibilityIdentifier("candidateLearningClearConfirm")
+                        Button("取消", role: .cancel) {}
+                    } message: {
+                        Text("选词次数、拼音选择、上下文和自造词全部清掉，候选回到默认排序。个人词库、生词本、常用短语、剪贴板历史不受影响。清掉找不回来。")
+                    }
+                    if !learningMessage.isEmpty {
+                        Text(learningMessage)
+                            .font(.footnote)
+                            .accessibilityIdentifier("candidateLearningMessage")
+                    }
+                }
                 Section("个人词库") {
                     Text("自己加的中文→英文，候选译词优先显示你的。加完切回键盘即生效。")
                         .font(.footnote)
@@ -445,6 +486,29 @@ struct ContentView: View {
                     UIPasteboard.general.string = "剪贴板测试文本abc"
                 }
                 #endif
+                #if DEBUG
+                // UI 测试种子：往学习目录写几行学习记录，验条数统计与清零
+                // （Release 不带；只写学习表文件，不动个人词库/生词本）
+                if ProcessInfo.processInfo.environment["QINGJIAN_SEED_LEARNING"] == "1",
+                   let dir = QingjianEngine.shared.learnDir {
+                    let seed: [(String, String)] = [
+                        ("user.tsv", "# 青简用户词频：词\t选择次数\n你好\t3\n开发\t5\n"),
+                        ("user-choices.tsv", "nihao\t你好\t2\n"),
+                        ("user-ngram.tsv", "<s>\t你好\t2\n"),
+                        ("user-words.tsv", "青简\tqing jian\t100\n"),
+                        // 其余表写空，条数对账不被模拟器里既存记录干扰
+                        ("user-demoted.tsv", ""), ("user-typos.tsv", ""),
+                        ("user-english.tsv", ""), ("user-code-words.tsv", ""),
+                    ]
+                    for (name, content) in seed {
+                        try? content.write(
+                            toFile: (dir as NSString).appendingPathComponent(name),
+                            atomically: true, encoding: .utf8)
+                    }
+                }
+                #endif
+                learningEnabled = CandidateLearning.isEnabled
+                learningStats = QingjianEngine.shared.candidateLearningStats()
                 clipboardEnabled = ClipboardHistory.isEnabled
                 clipboardCount = ClipboardHistory.count()
                 phrases = PhraseLibrary.phrases()

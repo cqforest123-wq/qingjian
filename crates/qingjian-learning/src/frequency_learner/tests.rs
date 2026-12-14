@@ -242,6 +242,39 @@ fn saving_is_atomic_and_leaves_no_temporary_files() {
 }
 
 #[test]
+fn clear_all_empties_every_table_and_flush_writes_empty_files() {
+    let dir = std::env::temp_dir().join("qingjian-clear-all-test");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("user.tsv");
+    let mut learner = FrequencyLearner::from_path(&path).unwrap();
+    learner.record(&candidate("开发"));
+    learner.record_choice("kaifa", "", "开发");
+    learner.learn_word("账套", &["zhang".into(), "tao".into()]);
+    learner.record_transition(Context::START, "开发", 1);
+    learner.learn_english("gist");
+    learner.demote("kaifa", "开法");
+    learner.flush();
+    assert!(std::fs::read_to_string(&path).unwrap().contains("开发"));
+
+    learner.clear_all();
+    assert_eq!(learner.weight("开发"), 0);
+    assert_eq!(learner.choice_weight("kaifa", "开发"), 0);
+    assert!(learner.user_words().is_none());
+    assert!(learner.user_ngram().is_none());
+    assert!(learner.user_english().is_none());
+    assert_eq!(learner.demotion("kaifa", "开法"), 0);
+    learner.flush();
+    // 空表落盘：文件还在、数据行没了，重载也不会把旧记录读回来
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(!saved.contains("开发"), "清零落盘后不应再有旧词：{saved}");
+    let reloaded = FrequencyLearner::from_path(&path).unwrap();
+    assert!(reloaded.is_empty());
+    assert_eq!(reloaded.choice_weight("kaifa", "开发"), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn missing_file_is_empty_table() {
     let learner = FrequencyLearner::from_path("/nonexistent/qingjian-user.tsv").unwrap();
     assert!(learner.is_empty());

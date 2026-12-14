@@ -158,6 +158,57 @@ fn learning_promotes_and_persists() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 清零与学习开关（0.3.18）：清零后排序回到默认、落盘空表、重启不回来；
+/// 关学习后选词不再记，已学的仍参与排序。
+#[test]
+fn clear_learning_and_learning_toggle() {
+    let dir: PathBuf = std::env::temp_dir().join("qingjian_p2_clear_test");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir_str = dir.to_string_lossy().into_owned();
+
+    let st = open_learn(&dir_str);
+    push_str(st, "nihao");
+    let pos = cands(st).iter().position(|c| c == "你好久").unwrap();
+    qj_select(st, pos);
+    qj_flush(st);
+    assert!(std::fs::read_to_string(dir.join("user.tsv"))
+        .unwrap()
+        .contains("你好久"));
+
+    qj_clear_learning(st);
+    let saved = std::fs::read_to_string(dir.join("user.tsv")).unwrap();
+    assert!(!saved.contains("你好久"), "清零后 user.tsv 不应再有旧词：{saved}");
+    push_str(st, "nihao");
+    let pos_after_clear = cands(st).iter().position(|c| c == "你好久").unwrap();
+    assert_eq!(pos_after_clear, 3, "清零后 你好久 应回默认第 4 位");
+
+    // 关学习：选了也不记，落盘仍是空的
+    qj_set_learning(st, 0);
+    qj_select(st, pos_after_clear);
+    qj_flush(st);
+    let saved = std::fs::read_to_string(dir.join("user.tsv")).unwrap();
+    assert!(!saved.contains("你好久"), "关学习后不应记新选择：{saved}");
+    // 重新开学习：选了照记
+    qj_set_learning(st, 1);
+    push_str(st, "nihao");
+    let pos = cands(st).iter().position(|c| c == "你好久").unwrap();
+    qj_select(st, pos);
+    qj_flush(st);
+    assert!(std::fs::read_to_string(dir.join("user.tsv"))
+        .unwrap()
+        .contains("你好久"));
+    qj_destroy(st);
+
+    // 重启同目录：清零前的数据不回来（只有重开学习后选的那一次）
+    let st2 = open_learn(&dir_str);
+    push_str(st2, "nihao");
+    let pos_reopen = cands(st2).iter().position(|c| c == "你好久").unwrap();
+    assert!(pos_reopen <= 1, "重开学习后选过的应仍提前，实际第 {} 位", pos_reopen + 1);
+    qj_destroy(st2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 学习目录坏了也不崩：不存在、是个文件，都退回只在内存里学。
 #[test]
 fn learn_dir_fallback_never_crashes() {
