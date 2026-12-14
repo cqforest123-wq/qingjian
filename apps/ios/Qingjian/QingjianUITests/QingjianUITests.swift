@@ -130,11 +130,24 @@ final class QingjianUITests: XCTestCase {
         choosePickerOption("深色", from: theme, in: app)
 
         XCTAssertTrue(scrollUntilHittable(height, in: app), "按键高度设置应滚动到屏内并可操作")
+        choosePickerOption("特紧凑", from: height, in: app)
+        XCTAssertTrue(scrollUntilHittable(height, in: app))
         choosePickerOption("紧凑", from: height, in: app)
         XCTAssertTrue(scrollUntilHittable(height, in: app))
         choosePickerOption("标准", from: height, in: app)
         XCTAssertTrue(scrollUntilHittable(height, in: app))
         choosePickerOption("舒适", from: height, in: app)
+        XCTAssertTrue(scrollUntilHittable(height, in: app))
+        choosePickerOption("特舒适", from: height, in: app)
+
+        let layout = app.buttons["keyboardLayoutPicker"]
+        XCTAssertTrue(scrollUntilHittable(layout, in: app), "按键布局设置应滚动到屏内并可操作")
+        choosePickerOption("空格加宽", from: layout, in: app)
+        XCTAssertTrue(scrollUntilHittable(layout, in: app))
+        choosePickerOption("二行缩进", from: layout, in: app)
+        let summary = app.staticTexts["keyboardLayoutSummary"]
+        XCTAssertTrue(scrollUntilVisible(summary, in: app), "布局说明应在屏内")
+        XCTAssertTrue(summary.label.contains("键盘总高约"), "说明应报键盘总高")
 
         XCTAssertTrue(scrollUntilHittable(spacing, in: app), "按键间距设置应滚动到屏内并可操作")
         choosePickerOption("紧凑", from: spacing, in: app)
@@ -164,17 +177,31 @@ final class QingjianUITests: XCTestCase {
         let relaunchedSpacing = app.buttons["keyboardSpacingPicker"]
         XCTAssertTrue(scrollUntilHittable(relaunchedSpacing, in: app))
         XCTAssertTrue(relaunchedSpacing.isHittable, "重启后间距选项应在屏内")
+        let relaunchedLayout = app.buttons["keyboardLayoutPicker"]
+        XCTAssertTrue(scrollUntilHittable(relaunchedLayout, in: app))
+        XCTAssertTrue(relaunchedLayout.isHittable, "重启后布局选项应在屏内")
         XCTAssertTrue(scrollUntilVisible(preview, in: app),
                       "重启后外观预览应在屏内")
         if didSave {
             XCTAssertTrue(relaunchedTheme.label.contains("深色"), "主题选择应在重启后保留")
-            XCTAssertTrue(relaunchedHeight.label.contains("舒适"), "按键高度应在重启后保留")
+            XCTAssertTrue(relaunchedHeight.label.contains("特舒适"), "按键高度应在重启后保留")
             XCTAssertTrue(relaunchedSpacing.label.contains("宽松"), "按键间距应在重启后保留")
+            XCTAssertTrue(relaunchedLayout.label.contains("二行缩进"), "按键布局应在重启后保留")
         } else {
             XCTAssertTrue(relaunchedTheme.label.contains("跟随系统"), "共享容器不可用时回落默认主题")
             XCTAssertTrue(relaunchedHeight.label.contains("标准"), "共享容器不可用时回落标准高度")
             XCTAssertTrue(relaunchedSpacing.label.contains("标准"), "共享容器不可用时回落标准间距")
+            XCTAssertTrue(relaunchedLayout.label.contains("标准"), "共享容器不可用时回落标准布局")
         }
+        // 复位默认外观，免得特舒适键盘盖住后面测试的按钮
+        XCTAssertTrue(scrollUntilHittable(relaunchedHeight, in: app))
+        choosePickerOption("标准", from: relaunchedHeight, in: app)
+        XCTAssertTrue(scrollUntilHittable(relaunchedLayout, in: app))
+        choosePickerOption("标准", from: relaunchedLayout, in: app)
+        XCTAssertTrue(scrollUntilHittable(relaunchedSpacing, in: app))
+        choosePickerOption("标准", from: relaunchedSpacing, in: app)
+        XCTAssertTrue(scrollUntilHittable(relaunchedTheme, in: app))
+        choosePickerOption("跟随系统", from: relaunchedTheme, in: app)
     }
 
     func testFuzzySettingPersistsAfterRelaunch() throws {
@@ -566,7 +593,7 @@ final class QingjianUITests: XCTestCase {
 
         // 个人词库：主 App 添加一条，列表里能看到（在 Form 下方，先滚出来）
         let wordField = app.textFields["personalWordField"]
-        for _ in 0..<6 where !wordField.exists { app.swipeUp() }
+        for _ in 0..<14 where !wordField.exists { app.swipeUp() }
         XCTAssertTrue(wordField.waitForExistence(timeout: 10), "个人词库中文框没找到")
         wordField.tap()
         wordField.typeText("青简")
@@ -584,7 +611,7 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
         app.activate()
         let field = app.textFields["debugField"]
-        for _ in 0..<6 where !field.exists { app.swipeDown() }
+        for _ in 0..<14 where !field.exists { app.swipeDown() }
         XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
         field.tap()
         XCTAssertTrue(

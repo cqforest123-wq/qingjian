@@ -45,6 +45,8 @@ struct ContentView: View {
         from: UserDefaults(suiteName: KeyboardAppearance.appGroup)).height
     @State private var keyboardSpacing = KeyboardAppearance.load(
         from: UserDefaults(suiteName: KeyboardAppearance.appGroup)).spacing
+    @State private var keyboardLayout = KeyboardAppearance.load(
+        from: UserDefaults(suiteName: KeyboardAppearance.appGroup)).layout
     @State private var keyboardAppearanceMessage = ""
 
     private var wordbookDueCount: Int {
@@ -179,9 +181,19 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("keyboardSpacingPicker")
+                    Picker("按键布局", selection: $keyboardLayout) {
+                        ForEach(KeyboardAppearance.Layout.allCases) { layout in
+                            Text(layout.title).tag(layout)
+                        }
+                    }
+                    .accessibilityIdentifier("keyboardLayoutPicker")
+                    Text("布局三档：标准齐宽；空格加宽收窄底部功能键、空格更宽；二行缩进把 asdf 行左右各缩进约半个键宽。改动在下面预览即时生效，切回键盘下次出现时应用；键盘总高约 \(Int(KeyboardAppearance.Settings(theme: keyboardTheme, height: keyboardHeight, spacing: keyboardSpacing, layout: keyboardLayout).estimatedTotalHeight)) pt（候选栏 + 四行）。")
+                        .font(.footnote)
+                        .accessibilityIdentifier("keyboardLayoutSummary")
                     KeyboardAppearancePreview(
                         settings: KeyboardAppearance.Settings(
-                            theme: keyboardTheme, height: keyboardHeight, spacing: keyboardSpacing))
+                            theme: keyboardTheme, height: keyboardHeight,
+                            spacing: keyboardSpacing, layout: keyboardLayout))
                         .accessibilityIdentifier("keyboardAppearancePreview")
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("键盘外观预览")
@@ -473,6 +485,7 @@ struct ContentView: View {
                 keyboardTheme = settings.theme
                 keyboardHeight = settings.height
                 keyboardSpacing = settings.spacing
+                keyboardLayout = settings.layout
                 #if DEBUG
                 // UI 测试种子：一条到期一条未到期，验复习队列（Release 不带）
                 if ProcessInfo.processInfo.environment["QINGJIAN_SEED_REVIEW"] == "1",
@@ -519,12 +532,14 @@ struct ContentView: View {
             .onChange(of: keyboardTheme) { _, _ in saveKeyboardAppearance() }
             .onChange(of: keyboardHeight) { _, _ in saveKeyboardAppearance() }
             .onChange(of: keyboardSpacing) { _, _ in saveKeyboardAppearance() }
+            .onChange(of: keyboardLayout) { _, _ in saveKeyboardAppearance() }
         }
     }
 
     private func saveKeyboardAppearance() {
         let settings = KeyboardAppearance.Settings(
-            theme: keyboardTheme, height: keyboardHeight, spacing: keyboardSpacing)
+            theme: keyboardTheme, height: keyboardHeight,
+            spacing: keyboardSpacing, layout: keyboardLayout)
         keyboardAppearanceMessage = KeyboardAppearance.save(settings)
             ? "已保存，键盘下次出现时生效。"
             : "保存失败：App Group 共享容器不可用，键盘将使用默认外观。"
@@ -627,23 +642,39 @@ private struct KeyboardAppearancePreview: View {
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
                 }
+                .padding(.horizontal,
+                         row == "asdfghjkl" && settings.layout == .secondRowInset ? 18 : 0)
             }
             HStack(spacing: settings.spacing.points) {
-                ForEach(["🌐", "123", "英", "空格", "换行"], id: \.self) { title in
-                    Text(title)
-                        .font(.caption)
-                        .frame(maxWidth: title == "空格" ? .infinity : nil)
-                        .padding(.horizontal, 8)
-                        .frame(height: settings.height.points)
-                        .background(Color(uiColor: palette.functionKey))
-                        .foregroundStyle(Color(uiColor: palette.text))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                }
+                previewBottomKey("🌐", width: settings.layout.globeWidth)
+                previewBottomKey("123", width: settings.layout.functionWidth)
+                previewBottomKey("英", width: settings.layout.functionWidth)
+                previewBottomKey("剪贴", width: settings.layout.functionWidth)
+                previewBottomKey("短语", width: settings.layout.functionWidth)
+                Text("空格")
+                    .font(.caption)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: settings.height.points)
+                    .background(Color(uiColor: palette.key))
+                    .foregroundStyle(Color(uiColor: palette.text))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                previewBottomKey("换行", width: settings.layout.returnWidth)
             }
         }
         .padding(6)
         .background(Color(uiColor: palette.background))
         .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// 底部功能键预览：宽度按布局取值等比缩放（列表比键盘窄，比例一致）。
+    private func previewBottomKey(_ title: String, width: CGFloat) -> some View {
+        Text(title)
+            .font(.caption)
+            .lineLimit(1)
+            .frame(width: width * 0.85, height: settings.height.points)
+            .background(Color(uiColor: palette.functionKey))
+            .foregroundStyle(Color(uiColor: palette.text))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
 

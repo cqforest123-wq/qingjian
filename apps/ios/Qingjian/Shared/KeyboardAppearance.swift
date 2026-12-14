@@ -6,6 +6,7 @@ enum KeyboardAppearance {
     static let themeKey = "keyboardTheme"
     static let heightKey = "keyboardHeight"
     static let spacingKey = "keyboardSpacing"
+    static let layoutKey = "keyboardLayout"
 
     enum Theme: String, CaseIterable, Identifiable {
         case system
@@ -35,25 +36,52 @@ enum KeyboardAppearance {
     }
 
     enum Height: String, CaseIterable, Identifiable {
+        case extraCompact
         case compact
         case standard
         case comfortable
+        case extraComfortable
 
         var id: String { rawValue }
         var title: String {
             switch self {
+            case .extraCompact: "特紧凑"
             case .compact: "紧凑"
             case .standard: "标准"
             case .comfortable: "舒适"
+            case .extraComfortable: "特舒适"
             }
         }
         var points: CGFloat {
             switch self {
+            case .extraCompact: 36
             case .compact: 42
             case .standard: 48
             case .comfortable: 54
+            case .extraComfortable: 60
             }
         }
+    }
+
+    /// 按键布局：标准齐宽；空格加宽收窄底部功能键；
+    /// 二行缩进把 asdf 行左右各缩进约半个键宽（近系统键盘手感）。
+    enum Layout: String, CaseIterable, Identifiable {
+        case standard
+        case wideSpace
+        case secondRowInset
+
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .standard: "标准"
+            case .wideSpace: "空格加宽"
+            case .secondRowInset: "二行缩进"
+            }
+        }
+        var globeWidth: CGFloat { self == .wideSpace ? 36 : 42 }
+        var functionWidth: CGFloat { self == .wideSpace ? 36 : 44 }
+        var returnWidth: CGFloat { self == .wideSpace ? 54 : 68 }
+        var backWidth: CGFloat { self == .wideSpace ? 50 : 62 }
     }
 
     enum Spacing: String, CaseIterable, Identifiable {
@@ -92,6 +120,13 @@ enum KeyboardAppearance {
         var theme: Theme = .system
         var height: Height = .standard
         var spacing: Spacing = .standard
+        var layout: Layout = .standard
+
+        /// 键盘总高估算：候选栏（按键高 + 4）+ 四行按键
+        /// + 行间与上下边距共 6 份间距。面板页同为三行 + 底部行，口径一致。
+        var estimatedTotalHeight: CGFloat {
+            height.points * 5 + 4 + spacing.points * 6
+        }
     }
 
     static func load(from defaults: UserDefaults?) -> Settings {
@@ -99,7 +134,8 @@ enum KeyboardAppearance {
         return Settings(
             theme: defaults.string(forKey: themeKey).flatMap(Theme.init(rawValue:)) ?? .system,
             height: defaults.string(forKey: heightKey).flatMap(Height.init(rawValue:)) ?? .standard,
-            spacing: defaults.string(forKey: spacingKey).flatMap(Spacing.init(rawValue:)) ?? .standard
+            spacing: defaults.string(forKey: spacingKey).flatMap(Spacing.init(rawValue:)) ?? .standard,
+            layout: defaults.string(forKey: layoutKey).flatMap(Layout.init(rawValue:)) ?? .standard
         )
     }
 
@@ -110,9 +146,10 @@ enum KeyboardAppearance {
         defaults.set(settings.theme.rawValue, forKey: themeKey)
         defaults.set(settings.height.rawValue, forKey: heightKey)
         defaults.set(settings.spacing.rawValue, forKey: spacingKey)
+        defaults.set(settings.layout.rawValue, forKey: layoutKey)
         defaults.synchronize()
         let stored = load(from: defaults)
         return stored.theme == settings.theme && stored.height == settings.height
-            && stored.spacing == settings.spacing
+            && stored.spacing == settings.spacing && stored.layout == settings.layout
     }
 }

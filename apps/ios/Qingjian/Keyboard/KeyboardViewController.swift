@@ -109,7 +109,7 @@ final class KeyboardViewController: UIInputViewController {
         case .chinese, .english:
             let upper = mode == .english && shift != .off
             rootStack.addArrangedSubview(makeLetterRow("qwertyuiop", upper: upper))
-            rootStack.addArrangedSubview(makeLetterRow("asdfghjkl", upper: upper))
+            rootStack.addArrangedSubview(makeLetterRow("asdfghjkl", upper: upper, secondRow: true))
             rootStack.addArrangedSubview(makeThirdLetterRow(upper: upper))
         case .numbers:
             rootStack.addArrangedSubview(makeDirectRow(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]))
@@ -381,7 +381,7 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - 键行
 
-    private func makeLetterRow(_ letters: String, upper: Bool) -> UIStackView {
+    private func makeLetterRow(_ letters: String, upper: Bool, secondRow: Bool = false) -> UIView {
         let row = makeRowStack()
         for ch in letters {
             let title = upper ? String(ch).uppercased() : String(ch)
@@ -389,7 +389,22 @@ final class KeyboardViewController: UIInputViewController {
                 self?.tapLetter(ch)
             })
         }
-        return row
+        // 二行缩进：asdf 行左右各缩进约半个键宽，键宽与第一行接近。
+        guard secondRow, appearance.layout == .secondRowInset else { return row }
+        let container = UIView()
+        container.heightAnchor.constraint(equalToConstant: appearance.height.points).isActive = true
+        row.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(row)
+        let width = view.bounds.width
+        let pad = width > 0
+            ? max(12, (width - appearance.spacing.points * 11) / 20) : 18
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: pad),
+            row.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -pad),
+            row.topAnchor.constraint(equalTo: container.topAnchor),
+            row.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        return container
     }
 
     private func makeThirdLetterRow(upper: Bool) -> UIStackView {
@@ -867,7 +882,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.advanceToNextInputMode()
         }
         globe.backgroundColor = palette.functionKey
-        globe.widthAnchor.constraint(equalToConstant: 42).isActive = true
+        globe.widthAnchor.constraint(equalToConstant: appearance.layout.globeWidth).isActive = true
         row.addArrangedSubview(globe)
 
         if mode == .chinese || mode == .english {
@@ -876,7 +891,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             num.titleLabel?.font = .systemFont(ofSize: 16)
             num.backgroundColor = palette.functionKey
-            num.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            num.widthAnchor.constraint(equalToConstant: appearance.layout.functionWidth).isActive = true
             row.addArrangedSubview(num)
 
             let modeBtn = makeKeyButton(title: mode == .chinese ? "英" : "中", id: "key_mode") { [weak self] in
@@ -885,7 +900,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             modeBtn.titleLabel?.font = .systemFont(ofSize: 16)
             modeBtn.backgroundColor = palette.functionKey
-            modeBtn.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            modeBtn.widthAnchor.constraint(equalToConstant: appearance.layout.functionWidth).isActive = true
             row.addArrangedSubview(modeBtn)
 
             let clip = makeKeyButton(title: "剪贴", id: "key_clipboard") { [weak self] in
@@ -893,7 +908,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             clip.titleLabel?.font = .systemFont(ofSize: 16)
             clip.backgroundColor = palette.functionKey
-            clip.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            clip.widthAnchor.constraint(equalToConstant: appearance.layout.functionWidth).isActive = true
             row.addArrangedSubview(clip)
 
             let phrase = makeKeyButton(title: "短语", id: "key_phrases") { [weak self] in
@@ -901,7 +916,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             phrase.titleLabel?.font = .systemFont(ofSize: 16)
             phrase.backgroundColor = palette.functionKey
-            phrase.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            phrase.widthAnchor.constraint(equalToConstant: appearance.layout.functionWidth).isActive = true
             row.addArrangedSubview(phrase)
         } else {
             let backTarget = mode == .clipboard ? modeBeforeClipboard
@@ -914,7 +929,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             back.titleLabel?.font = .systemFont(ofSize: 16)
             back.backgroundColor = palette.functionKey
-            back.widthAnchor.constraint(equalToConstant: 62).isActive = true
+            back.widthAnchor.constraint(equalToConstant: appearance.layout.backWidth).isActive = true
             row.addArrangedSubview(back)
         }
 
@@ -929,7 +944,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         ret.titleLabel?.font = .systemFont(ofSize: 16)
         ret.backgroundColor = palette.functionKey
-        ret.widthAnchor.constraint(equalToConstant: 68).isActive = true
+        ret.widthAnchor.constraint(equalToConstant: appearance.layout.returnWidth).isActive = true
         row.addArrangedSubview(ret)
         return row
     }
