@@ -1334,8 +1334,9 @@ final class QingjianUITests: XCTestCase {
         let message = app.staticTexts["manageMessage"]
         for _ in 0..<4 where !message.exists { app.swipeUp() }
         XCTAssertTrue(message.waitForExistence(timeout: 5), "导入结果没出现")
-        XCTAssertTrue(message.label.contains("导入完成：1 条，跳过 1 行"),
-                      "导入应报 1 条跳过 1 行，实际 \(message.label)")
+        XCTAssertTrue(message.label.contains("新增 1 条") && message.label.contains("坏行 1 行")
+                      && message.label.contains("共 3 行"),
+                      "导入应对账报新增/坏行/总行数，实际 \(message.label)")
 
         // 导入的词条可搜到，并能从编辑页删除
         for _ in 0..<6 where !search.exists { app.swipeDown() }
@@ -1354,6 +1355,70 @@ final class QingjianUITests: XCTestCase {
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "personal-glossary-manage"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testWordbookPasteImportReconcilesAndKeepsExisting() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let stamp = Int(Date().timeIntervalSince1970) % 100000
+        let word = "导入生词\(stamp)"
+        let english = "wbimport\(stamp)"
+
+        let pasteButton = app.buttons["wordbookImportPasteButton"]
+        XCTAssertTrue(scrollUntilHittable(pasteButton, in: app, maxSwipes: 32),
+                      "生词本粘贴导入入口应存在且可点击")
+        pasteButton.tap()
+        let field = app.textViews["wordbookPasteImportField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "生词本粘贴框没出现")
+        field.tap()
+        // 表头 + 一新词 + 一已有（种子你好/hello）+ 一坏行 = 共 4 行
+        let header = "中文\t英文释义\t音标\t词性\t英文例句\t例句中文译文\t收藏日期\t复习档位\t下次到期\t已掌握"
+        let newRow = "\(word)\t\(english)\t\t\t\t\t2026-12-01T00:00:00Z\t3（15天）\t2026-12-16T00:00:00Z\t是"
+        let dupRow = "你好\thello\t\t\t\t\t2026-12-01T00:00:00Z\t3（15天）\t2026-12-16T00:00:00Z\t是"
+        field.typeText(header + "\n" + newRow + "\n" + dupRow + "\n坏行只有一列")
+        app.buttons["wordbookPasteImportToolbarButton"].tap()
+        // 键盘可能盖住按钮导致没点上：粘贴框还在就再点一次
+        let sheetGone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: field)
+        if XCTWaiter().wait(for: [sheetGone], timeout: 5) != .completed {
+            app.buttons["wordbookPasteImportToolbarButton"].tap()
+        }
+
+        let message = app.staticTexts["wordbookImportMessage"]
+        // 结果就在导入按钮下方：小步拖动找，大滑会整节跳过懒加载行
+        for _ in 0..<24 where !message.exists {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.60))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        for _ in 0..<24 where !message.exists {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.60))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(message.waitForExistence(timeout: 5),
+                      "生词本导入结果没出现")
+        XCTAssertTrue(message.label.contains("新增 1 条")
+                      && message.label.contains("已有/重复跳过 1 条")
+                      && message.label.contains("坏行 1 行")
+                      && message.label.contains("共 4 行"),
+                      "导入应对账，实际 \(message.label)")
+
+        // 新词进列表（搜英文过滤）；已有你好不被覆盖成已掌握（无徽章）
+        let search = app.textFields["wordbookSearchField"]
+        XCTAssertTrue(scrollUntilHittable(search, in: app, maxSwipes: 32), "生词本搜索框没出现")
+        search.tap()
+        search.typeText(english)
+        let entry = app.otherElements["wordbookEntry_\(word)_\(english)"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5)
+                      || app.staticTexts[word].waitForExistence(timeout: 5),
+                      "导入的新生词应出现在列表")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "wordbook-import"
         shot.lifetime = .keepAlways
         add(shot)
     }

@@ -512,39 +512,106 @@ final class QingjianEngine {
         personalEntries().map { "\($0.word)\t\($0.english)" }.joined(separator: "\n")
     }
 
-    /// 解析导入 TSV：每行 `中文词\t英文`；空行与 # 开头注释跳过；
-    /// 没有制表符或任一侧为空的行算坏行跳过并计数，不猜分隔符。
-    static func personalParseImport(_ text: String)
-        -> (entries: [(word: String, english: String)], skipped: Int) {
-        var entries: [(word: String, english: String)] = []
+    /// 导入对账报告：总行数 = 空行/注释/表头 + 新增 + 覆盖 + 重复 + 坏行，
+    /// 每行恰算一次；reconciles 自检，界面把拆分原样报给用户。
+    struct GlossaryImportReport {
+        var totalLines = 0
+        var ignoredLines = 0
+        var added = 0
+        var updated = 0
+        var duplicates = 0
         var skipped = 0
-        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty || line.hasPrefix("#") { continue }
-            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard f.count >= 2 else { skipped += 1; continue }
-            let word = f[0].trimmingCharacters(in: .whitespaces)
-            let english = f[1].trimmingCharacters(in: .whitespaces)
-            guard !word.isEmpty, !english.isEmpty else { skipped += 1; continue }
-            entries.append((word, english))
+        /// 整份文件被拒（如生词本没表头、文件不可写）时的原因；nil 表示正常导入。
+        var rejectedReason: String?
+        var reconciles: Bool {
+            totalLines == ignoredLines + added + updated + duplicates + skipped
         }
-        return (entries, skipped)
     }
 
-    /// 导入 TSV 进个人词库：同词覆盖（与添加一致），坏行跳过。
-    /// 返回成功条数与跳过行数；文件不可写时成功为 0。
-    func personalImport(text: String) -> (added: Int, skipped: Int) {
+    /// 解析导入 TSV：每行 `中文词\t英文`；空行与 # 开头注释跳过并计数；
+    /// 没有制表符或任一侧为空的行算坏行跳过并计数，不猜分隔符。
+    static func personalParseImport(_ text: String)
+        -> (entries: [(word: String, english: String)], report: GlossaryImportReport) {
+        var entries: [(word: String, english: String)] = []
+        var report = GlossaryImportReport()
+        if text.isEmpty { return (entries, report) }
+        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            report.totalLines += 1
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") {
+                report.ignoredLines += 1
+                continue
+            }
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard f.count >= 2 else { report.skipped += 1; continue }
+            let word = f[0].trimmingCharacters(in: .whitespaces)
+            let english = f[1].trimmingCharacters(in: .whitespaces)
+            guard !word.isEmpty, !english.isEmpty else { report.skipped += 1; continue }
+            entries.append((word, english))
+        }
+        return (entries, report)
+    }
+
+    /// 导入 TSV 进个人词库：新词新增、同词不同译文覆盖、与已有完全相同
+    /// 或文件内重复算重复（文件内以最后一行为准），坏行跳过。
+    /// 返回对账报告；落盘失败的条目改记坏行，总数仍对得上。
+    func personalImport(text: String) -> GlossaryImportReport {
         let parsed = Self.personalParseImport(text)
-        var added = 0
-        var skipped = parsed.skipped
+        var report = parsed.report
+        let existing = Dictionary(
+            personalEntries().map { ($0.word, $0.english) },
+            uniquingKeysWith: { first, _ in first })
+        var seenInFile: Set<String> = []
+        var finalByWord: [String: String] = [:]
+        var classByWord: [String: String] = [:]
         for entry in parsed.entries {
-            if personalSet(word: entry.word, english: entry.english) {
-                added += 1
+            if seenInFile.contains(entry.word) {
+                report.duplicates += 1
             } else {
-                skipped += 1
+                seenInFile.insert(entry.word)
+                if let old = existing[entry.word] {
+                    if old == entry.english {
+                        report.duplicates += 1
+                        classByWord[entry.word] = "duplicate"
+                    } else {
+                        report.updated += 1
+                        classByWord[entry.word] = "updated"
+                    }
+                } else {
+                    report.added += 1
+                    classByWord[entry.word] = "added"
+                }
+            }
+            finalByWord[entry.word] = entry.english
+        }
+        for (word, english) in finalByWord {
+            // 与已有完全相同且文件内没再改的，不用重写。
+            if classByWord[word] == "duplicate", existing[word] == english { continue }
+            if !personalSet(word: word, english: english) {
+                report.skipped += 1
+                switch classByWord[word] {
+                case "added": report.added -= 1
+                case "updated": report.updated -= 1
+                default: report.duplicates -= 1
+                }
+                report.rejectedReason = "个人词库文件不可写（App Group 不可用时键盘与主 App 不共享）"
             }
         }
-        return (added, skipped)
+        return report
+    }
+
+    /// 把导出文本写成临时 .tsv 文件供系统分享（存文件/发给别人都是真文件，
+    /// 不是一坨文本）。写失败返回 nil，界面明说。
+    func exportFileURL(fileName: String, text: String) -> URL? {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(fileName)
+        do {
+            try (text.hasSuffix("\n") ? text : text + "\n")
+                .write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            return nil
+        }
     }
 
     // MARK: - 生词本（键盘收藏译词，主 App 查看；文件与键盘共享）
@@ -794,9 +861,150 @@ final class QingjianEngine {
             return ([attribution, columns.joined(separator: "\t")] + rows.map { $0.joined(separator: "\t") }).joined(separator: "\n")
         case .anki:
             attribution = "# 青简生词本 Anki 导入格式；例句来源：Tatoeba，CC BY 2.0 FR（https://tatoeba.org）"
-            let header = ["#separator:tab", "#html:false", "#columns:中文\t英文释义\t音标\t词性\t英文例句\t例句中文译文\t收藏日期\t复习档位\t下次到期", attribution]
+            let header = ["#separator:tab", "#html:false", "#columns:中文\t英文释义\t音标\t词性\t英文例句\t例句中文译文\t收藏日期\t复习档位\t下次到期\t已掌握", attribution]
             return (header + rows.map { $0.joined(separator: "\t") }).joined(separator: "\n")
         }
+    }
+
+    /// 导出转义的逆操作：\\ \t \r \n 还原；未知转义原样保留反斜杠。
+    static func unescapeExportField(_ value: String) -> String {
+        var out = ""
+        var iterator = value.makeIterator()
+        while let ch = iterator.next() {
+            guard ch == "\\", let next = iterator.next() else {
+                out.append(ch)
+                continue
+            }
+            switch next {
+            case "\\": out.append("\\")
+            case "t": out.append("\t")
+            case "r": out.append("\r")
+            case "n": out.append("\n")
+            default:
+                out.append("\\")
+                out.append(next)
+            }
+        }
+        return out
+    }
+
+    /// 解析生词本导入文件：只认青简自己导出的格式——TSV 带
+    /// 「中文\t英文释义…」表头行，或 Anki 的 `#columns:` 表头；
+    /// 没表头整份拒绝（不猜列序，免得把别的表导错位）。
+    /// 数据行须 9 列（旧导出，无已掌握）或 10 列；中文/英文为空、
+    /// 日期或档位或已掌握写坏的行算坏行跳过并计数。例句两列不存
+    /// （例句按词现查随包表，导入不带回）。重复判定在 wordbookImport。
+    static func wordbookParseImport(_ text: String, now: Date = Date())
+        -> (entries: [WordbookEntry], report: GlossaryImportReport) {
+        var entries: [WordbookEntry] = []
+        var report = GlossaryImportReport()
+        if text.isEmpty {
+            report.rejectedReason = "文件是空的"
+            return (entries, report)
+        }
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.hasSuffix("\r") ? String($0.dropLast()) : String($0) }
+        func isHeader(_ line: String) -> Bool {
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+            return f.count >= 2 && f[0] == "中文" && f[1] == "英文释义"
+        }
+        let hasHeader = lines.contains {
+            isHeader($0) || ($0.hasPrefix("#columns:")
+                && isHeader(String($0.dropFirst("#columns:".count))))
+        }
+        let iso = ISO8601DateFormatter()
+        for line in lines {
+            report.totalLines += 1
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty || trimmed.hasPrefix("#") || isHeader(line) {
+                report.ignoredLines += 1
+                continue
+            }
+            guard hasHeader else { report.skipped += 1; continue }
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+                .map { unescapeExportField(String($0))
+                    .trimmingCharacters(in: .whitespaces) }
+            guard f.count == 9 || f.count == 10,
+                  !f[0].isEmpty, !f[1].isEmpty else {
+                report.skipped += 1
+                continue
+            }
+            let savedAt: Date
+            if f[6].isEmpty {
+                savedAt = now
+            } else if let date = iso.date(from: f[6]) {
+                savedAt = date
+            } else {
+                report.skipped += 1
+                continue
+            }
+            var stage = 0
+            if !f[7].isEmpty {
+                let digits = f[7].prefix { $0.isNumber }
+                guard let value = Int(digits) else {
+                    report.skipped += 1
+                    continue
+                }
+                stage = min(max(value, 0), reviewIntervalsDays.count - 1)
+            }
+            var nextReviewAt: Date?
+            if !f[8].isEmpty {
+                guard let date = iso.date(from: f[8]) else {
+                    report.skipped += 1
+                    continue
+                }
+                nextReviewAt = date
+            }
+            var mastered = false
+            if f.count == 10 {
+                switch f[9].lowercased() {
+                case "是", "1", "true": mastered = true
+                case "否", "0", "false", "": mastered = false
+                default:
+                    report.skipped += 1
+                    continue
+                }
+            }
+            entries.append(WordbookEntry(
+                chinese: f[0], english: f[1], ipa: f[2], pos: f[3],
+                savedAt: savedAt, reviewStage: stage,
+                nextReviewAt: nextReviewAt, mastered: mastered))
+        }
+        if !hasHeader {
+            report.rejectedReason = "没找到青简生词本表头（中文/英文释义），整份没导入；请用青简导出的 TSV 或 Anki 文件"
+        }
+        return (entries, report)
+    }
+
+    /// 导入生词本：新词连收藏日期/复习档位/到期/已掌握一起进来；
+    /// 已在生词本里（中文+英文相同，英文不分大小写）或文件内重复的
+    /// 只计数不覆盖——本机复习进度不被导入文件冲掉。一次落盘，
+    /// 落盘失败新增改记坏行，对账仍成立。
+    func wordbookImport(text: String, now: Date = Date()) -> GlossaryImportReport {
+        let parsed = Self.wordbookParseImport(text, now: now)
+        var report = parsed.report
+        var entries = wordbookEntries()
+        var seen = Set(entries.map { $0.chinese + "\t" + $0.english.lowercased() })
+        var newEntries: [WordbookEntry] = []
+        for entry in parsed.entries {
+            let key = entry.chinese + "\t" + entry.english.lowercased()
+            if seen.contains(key) {
+                report.duplicates += 1
+            } else {
+                seen.insert(key)
+                newEntries.append(entry)
+                report.added += 1
+            }
+        }
+        if !newEntries.isEmpty {
+            entries.append(contentsOf: newEntries)
+            if !wordbookSave(entries) {
+                report.skipped += report.added
+                report.added = 0
+                report.rejectedReason = "生词本文件不可写（App Group 不可用时键盘与主 App 不共享）"
+            }
+        }
+        return report
     }
 
     @discardableResult

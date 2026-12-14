@@ -37,7 +37,11 @@ struct ContentView: View {
     @State private var stressInfo = ""
     @State private var wordbook: [QingjianEngine.WordbookEntry] = []
     @State private var wordbookSearch = ""
-    @State private var exportText = ""
+    @State private var exportFileURL: URL?
+    @State private var wordbookImportMessage = ""
+    @State private var showWordbookFileImport = false
+    @State private var showWordbookPasteImport = false
+    @State private var wordbookPasteText = ""
     @State private var dailyWord: QingjianEngine.DailyWord?
     @State private var keyboardTheme = KeyboardAppearance.load(
         from: UserDefaults(suiteName: KeyboardAppearance.appGroup)).theme
@@ -471,13 +475,24 @@ struct ContentView: View {
                         refreshWordbook()
                     }
                     if !wordbook.isEmpty {
-                        Menu("导出生词本") {
+                        Menu("导出生词本（.tsv 文件）") {
                             Button("TSV（带表头）") { prepareExport(.tsv) }
                                 .accessibilityIdentifier("wordbookExportTSVButton")
                             Button("Anki 导入格式") { prepareExport(.anki) }
                                 .accessibilityIdentifier("wordbookExportAnkiButton")
                         }
                         .accessibilityIdentifier("wordbookExportButton")
+                    }
+                    Button("从文件导入生词本") { showWordbookFileImport = true }
+                        .accessibilityIdentifier("wordbookImportFileButton")
+                    Button("粘贴导入生词本") { showWordbookPasteImport = true }
+                        .accessibilityIdentifier("wordbookImportPasteButton")
+                    Text("导入只认青简导出的 TSV / Anki 文件（须带中文/英文释义表头，没表头整份拒绝）。新词连收藏日期、复习档位、到期与已掌握一起进来；已在生词本里的只计数不覆盖，本机复习进度不会被冲掉。")
+                        .font(.footnote)
+                    if !wordbookImportMessage.isEmpty {
+                        Text(wordbookImportMessage)
+                            .font(.footnote)
+                            .accessibilityIdentifier("wordbookImportMessage")
                     }
                 }
                 Section("数据来源") {
@@ -491,11 +506,33 @@ struct ContentView: View {
             }
             .navigationTitle("青简")
             .sheet(isPresented: Binding(
-                get: { !exportText.isEmpty },
-                set: { if !$0 { exportText = "" } }
+                get: { exportFileURL != nil },
+                set: { if !$0 { exportFileURL = nil } }
             )) {
-                ActivityShareView(text: exportText)
-                    .presentationDetents([.medium, .large])
+                if let exportFileURL {
+                    ActivityShareView(items: [exportFileURL])
+                        .presentationDetents([.medium, .large])
+                }
+            }
+            .sheet(isPresented: $showWordbookPasteImport) {
+                wordbookPasteImportSheet
+            }
+            .fileImporter(
+                isPresented: $showWordbookFileImport,
+                allowedContentTypes: [.plainText, .text]
+            ) { result in
+                switch result {
+                case .success(let url):
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    if let text = try? String(contentsOf: url, encoding: .utf8) {
+                        importWordbookText(text)
+                    } else {
+                        wordbookImportMessage = "没读上这个文件（要 UTF-8 文本）。"
+                    }
+                case .failure:
+                    wordbookImportMessage = "没选上文件。"
+                }
             }
             .onAppear {
                 let settings = KeyboardAppearance.load(
@@ -583,7 +620,58 @@ struct ContentView: View {
     }
 
     private func prepareExport(_ format: QingjianEngine.WordbookExportFormat) {
-        exportText = QingjianEngine.shared.wordbookExportText(format: format)
+        let name = format == .tsv ? "青简生词本.tsv" : "青简生词本-anki.tsv"
+        if let url = QingjianEngine.shared.exportFileURL(
+            fileName: name,
+            text: QingjianEngine.shared.wordbookExportText(format: format)) {
+            exportFileURL = url
+        } else {
+            wordbookImportMessage = "导出文件生成失败（临时目录不可写）。"
+        }
+    }
+
+    private var wordbookPasteImportSheet: some View {
+        NavigationStack {
+            Form {
+                Section("粘贴生词本 TSV") {
+                    TextEditor(text: $wordbookPasteText)
+                        .frame(minHeight: 160)
+                        .accessibilityIdentifier("wordbookPasteImportField")
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Text("粘贴青简导出的生词本 TSV 全文（含表头行）。")
+                        .font(.footnote)
+                }
+                Section {
+                    Button("导入") {
+                        importWordbookText(wordbookPasteText)
+                        wordbookPasteText = ""
+                        showWordbookPasteImport = false
+                    }
+                    .accessibilityIdentifier("wordbookPasteImportButton")
+                }
+            }
+            .navigationTitle("粘贴导入生词本")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // 键盘盖住表单里的导入按钮时，工具栏这个始终可点
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("导入") {
+                        importWordbookText(wordbookPasteText)
+                        wordbookPasteText = ""
+                        showWordbookPasteImport = false
+                    }
+                    .accessibilityIdentifier("wordbookPasteImportToolbarButton")
+                }
+            }
+        }
+    }
+
+    private func importWordbookText(_ text: String) {
+        let r = QingjianEngine.shared.wordbookImport(text: text)
+        wordbookImportMessage = "导入完成：新增 \(r.added) 条，已有/重复跳过 \(r.duplicates) 条，坏行 \(r.skipped) 行（共 \(r.totalLines) 行，表头/注释/空行 \(r.ignoredLines) 行）"
+            + (r.rejectedReason.map { "。\($0)" } ?? "")
+        refreshWordbook()
     }
 
     private func addPersonal() {
@@ -791,10 +879,10 @@ struct WordbookStatisticsView: View {
 }
 
 private struct ActivityShareView: UIViewControllerRepresentable {
-    let text: String
+    let items: [Any]
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
@@ -1048,19 +1136,23 @@ struct PersonalGlossaryView: View {
             }
             Section("导出导入") {
                 if !entries.isEmpty {
-                    ShareLink(
-                        item: QingjianEngine.shared.personalExportText(),
-                        subject: Text("青简个人词库")
-                    ) {
-                        Text("导出 TSV 文本")
+                    if let url = QingjianEngine.shared.exportFileURL(
+                        fileName: "青简个人词库.tsv",
+                        text: QingjianEngine.shared.personalExportText()) {
+                        ShareLink(item: url, subject: Text("青简个人词库")) {
+                            Text("导出 TSV 文件")
+                        }
+                        .accessibilityIdentifier("personalExportButton")
+                    } else {
+                        Text("导出文件生成失败（临时目录不可写）。")
+                            .font(.footnote)
                     }
-                    .accessibilityIdentifier("personalExportButton")
                 }
                 Button("从文件导入 TSV") { showFileImport = true }
                     .accessibilityIdentifier("personalImportFileButton")
                 Button("粘贴 TSV 导入") { showPasteImport = true }
                     .accessibilityIdentifier("personalImportPasteButton")
-                Text("格式：每行「中文词 + 制表符 + 英文」，# 开头是注释。同词覆盖，坏行跳过并报数。")
+                Text("格式：每行「中文词 + 制表符 + 英文」，# 开头是注释。新词新增、同词不同译文覆盖、完全相同或文件内重复只计数，坏行跳过，导入后报对账拆分。")
                     .font(.footnote)
                 if !message.isEmpty {
                     Text(message)
@@ -1154,6 +1246,16 @@ struct PersonalGlossaryView: View {
             }
             .navigationTitle("粘贴导入")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("导入") {
+                        importText(pasteText)
+                        pasteText = ""
+                        showPasteImport = false
+                    }
+                    .accessibilityIdentifier("pasteImportToolbarButton")
+                }
+            }
         }
     }
 
@@ -1209,7 +1311,8 @@ struct PersonalGlossaryView: View {
 
     private func importText(_ text: String) {
         let r = QingjianEngine.shared.personalImport(text: text)
-        message = "导入完成：\(r.added) 条，跳过 \(r.skipped) 行。"
+        message = "导入完成：新增 \(r.added) 条，覆盖 \(r.updated) 条，重复 \(r.duplicates) 条，坏行 \(r.skipped) 行（共 \(r.totalLines) 行，空行/注释 \(r.ignoredLines) 行）"
+            + (r.rejectedReason.map { "。\($0)" } ?? "")
         refresh()
     }
 }
