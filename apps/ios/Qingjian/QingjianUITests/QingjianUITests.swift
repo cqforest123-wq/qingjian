@@ -1408,6 +1408,47 @@ final class QingjianUITests: XCTestCase {
                       "中文双击空格应出「。」，实际 \(value)")
     }
 
+    /// 按键放大预览（系统键盘式）：按住字母键时键上方浮出大字气泡，
+    /// 松手消失，且字母照常上屏组句。
+    func testKeyPressPopupPreview() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        let key = app.buttons["key_g"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5), "g 键没找到")
+        // 按住期间用主线程定时器断言气泡并截图（XCTest 事件须在主线程，
+        // press 期间 runloop 会转，定时器能插进来）。
+        let popup = app.otherElements["keyPopup"]
+        var popupSeen = false
+        var popupLabel = ""
+        let timer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { _ in
+            popupSeen = popup.exists
+            popupLabel = popup.label
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "key-popup-preview"
+            shot.lifetime = .keepAlways
+            self.add(shot)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        key.press(forDuration: 2.5)
+        XCTAssertTrue(popupSeen, "按住 g 键应浮出放大预览气泡")
+        XCTAssertEqual(popupLabel, "g", "气泡应显示大字 g，实际 \(popupLabel)")
+        sleep(1)
+        XCTAssertFalse(popup.exists, "松手后气泡应消失")
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {

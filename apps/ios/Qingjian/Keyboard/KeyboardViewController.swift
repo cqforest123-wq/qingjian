@@ -54,6 +54,9 @@ final class KeyboardViewController: UIInputViewController {
     /// 其余以前够不着；点 ∨ 展开全部（中文+英文双行），点选上屏。
     private var expandButton: UIButton?
     private var expandedPanel: UIView?
+    /// 按键放大预览：按下字母/数字/标点键时键上方浮出大字气泡，
+    /// 和系统键盘一样，手指挡住键面也看得清按的是哪个，松手消失。
+    private var keyPopup: UIView?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -125,6 +128,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func rebuildRows() {
+        hideKeyPopup()
         hideIdleStrip()
         hideCommitStrip()
         hideExpandedPanel()
@@ -823,7 +827,7 @@ final class KeyboardViewController: UIInputViewController {
         let row = makeRowStack()
         for ch in letters {
             let title = upper ? String(ch).uppercased() : String(ch)
-            row.addArrangedSubview(makeKeyButton(title: title, id: "key_\(ch)") { [weak self] in
+            row.addArrangedSubview(makeKeyButton(title: title, id: "key_\(ch)", popup: true) { [weak self] in
                 self?.tapLetter(ch)
             })
         }
@@ -856,7 +860,7 @@ final class KeyboardViewController: UIInputViewController {
         row.addArrangedSubview(shiftBtn)
         for ch in "zxcvbnm" {
             let title = upper ? String(ch).uppercased() : String(ch)
-            row.addArrangedSubview(makeKeyButton(title: title, id: "key_\(ch)") { [weak self] in
+            row.addArrangedSubview(makeKeyButton(title: title, id: "key_\(ch)", popup: true) { [weak self] in
                 self?.tapLetter(ch)
             })
         }
@@ -867,7 +871,7 @@ final class KeyboardViewController: UIInputViewController {
     private func makeDirectRow(_ keys: [String]) -> UIStackView {
         let row = makeRowStack()
         for k in keys {
-            row.addArrangedSubview(makeKeyButton(title: k, id: Self.directKeyId(k)) { [weak self] in
+            row.addArrangedSubview(makeKeyButton(title: k, id: Self.directKeyId(k), popup: true) { [weak self] in
                 self?.textDocumentProxy.insertText(k)
             })
         }
@@ -883,7 +887,7 @@ final class KeyboardViewController: UIInputViewController {
         page.backgroundColor = palette.functionKey
         row.addArrangedSubview(page)
         for k in puncts {
-            row.addArrangedSubview(makeKeyButton(title: k, id: Self.directKeyId(k)) { [weak self] in
+            row.addArrangedSubview(makeKeyButton(title: k, id: Self.directKeyId(k), popup: true) { [weak self] in
                 self?.textDocumentProxy.insertText(k)
             })
         }
@@ -1295,7 +1299,8 @@ final class KeyboardViewController: UIInputViewController {
         view.layer.masksToBounds = false
     }
 
-    private func makeKeyButton(title: String, id: String, action: @escaping () -> Void) -> UIButton {
+    private func makeKeyButton(title: String, id: String, popup: Bool = false,
+                               action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system)
         b.setTitle(title, for: .normal)
         b.titleLabel?.font = .systemFont(ofSize: 22)
@@ -1307,7 +1312,54 @@ final class KeyboardViewController: UIInputViewController {
         applyKeyStyle(b)
         b.accessibilityIdentifier = id
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        // 单字键按下浮出放大预览（系统键盘式）；功能键不浮。
+        if popup, title.count == 1 {
+            b.addAction(UIAction { [weak self, weak b] _ in
+                guard let self, let b else { return }
+                self.showKeyPopup(for: b, title: title)
+            }, for: .touchDown)
+            b.addAction(UIAction { [weak self] _ in
+                self?.hideKeyPopup()
+            }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+        }
         return b
+    }
+
+    /// 放大预览气泡：键上方居中浮出大字，左右不出键盘边界，
+    /// 第一行键的气泡会盖住候选栏一部分，和系统键盘一样。
+    /// 气泡不吃触摸，松手/滑出/重建键行时消失。
+    private func showKeyPopup(for button: UIButton, title: String) {
+        hideKeyPopup()
+        let keyFrame = button.convert(button.bounds, to: view)
+        guard keyFrame.width > 0, view.bounds.width > 0 else { return }
+        let width = max(keyFrame.width + 18, 52)
+        let height: CGFloat = 58
+        let x = min(max(keyFrame.midX - width / 2, 4), view.bounds.width - width - 4)
+        let y = max(keyFrame.minY - height - 6, 2)
+        let bubble = UIView(frame: CGRect(x: x, y: y, width: width, height: height))
+        bubble.backgroundColor = palette.key
+        bubble.layer.cornerRadius = 10
+        bubble.layer.shadowColor = UIColor.black.cgColor
+        bubble.layer.shadowOffset = CGSize(width: 0, height: 2)
+        bubble.layer.shadowRadius = 6
+        bubble.layer.shadowOpacity = 0.25
+        bubble.isUserInteractionEnabled = false
+        bubble.isAccessibilityElement = true
+        bubble.accessibilityIdentifier = "keyPopup"
+        bubble.accessibilityLabel = title
+        let label = UILabel(frame: bubble.bounds)
+        label.text = title
+        label.font = .systemFont(ofSize: 34)
+        label.textColor = palette.text
+        label.textAlignment = .center
+        bubble.addSubview(label)
+        view.addSubview(bubble)
+        keyPopup = bubble
+    }
+
+    private func hideKeyPopup() {
+        keyPopup?.removeFromSuperview()
+        keyPopup = nil
     }
 
     /// 功能键改用 SF Symbol 图标（地球仪/Shift/退格），与系统键盘同一套符号。
