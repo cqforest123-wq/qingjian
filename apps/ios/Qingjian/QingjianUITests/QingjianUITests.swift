@@ -1367,6 +1367,47 @@ final class QingjianUITests: XCTestCase {
                       "左拖空格后光标应左移，x 落在中间且不补空格，实际 \(value)")
     }
 
+    /// 双击空格出句号（系统键盘式）：英文 hello 双击空格变
+    /// 「hello. 」且下一字母自动大写；中文上屏你好后双击空格出「。」。
+    func testDoubleSpaceInsertsPeriod() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "hello")
+        app.buttons["key_space"].doubleTap()
+        typeKeys(app, "world")
+        sleep(1)
+        XCTAssertEqual(field.value as? String ?? "", "hello. World",
+                       "双击空格应出句号并大写下一句，实际 \(field.value ?? "")")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "double-space-period"
+        shot.lifetime = .keepAlways
+        add(shot)
+        // 切回中文：上屏你好后双击空格出中文句号
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "nihao")
+        XCTAssertEqual(app.buttons["candidate_0"].label, "你好")
+        app.buttons["candidate_0"].tap()
+        app.buttons["key_space"].doubleTap()
+        sleep(1)
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value.hasSuffix("你好。"),
+                      "中文双击空格应出「。」，实际 \(value)")
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {

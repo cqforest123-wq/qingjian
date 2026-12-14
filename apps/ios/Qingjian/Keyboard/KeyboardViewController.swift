@@ -34,6 +34,7 @@ final class KeyboardViewController: UIInputViewController {
     /// 短暂抑制空格上屏的截止时间（拖动松手不该再补一个空格）。
     private var spacePanAppliedChars = 0
     private var suppressSpaceTapUntil: Date?
+    private var lastSpaceTap: Date?
     /// 长按候选的释义详情面板（全部释义+词性+音标，点一条上屏那条英文）。
     private var detailPanel: UIView?
     /// 候选栏容器（上屏学习条盖在它上面）。
@@ -1497,6 +1498,7 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - 按键
 
     private func tapLetter(_ ch: Character) {
+        lastSpaceTap = nil
         if mode == .english {
             let text = shift != .off ? String(ch).uppercased() : String(ch)
             textDocumentProxy.insertText(text)
@@ -1511,6 +1513,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func tapBackspace() {
+        lastSpaceTap = nil
         hideCommitStrip()
         if didLongPressBackspace {
             didLongPressBackspace = false
@@ -1597,11 +1600,36 @@ final class KeyboardViewController: UIInputViewController {
                 return
             }
         }
+        // 双击空格出句号，和系统键盘一样：英文把刚打的空格换成
+        // 「. 」并自动大写下一句首字母，中文没组句时换成「。」。
+        // 前一个字符是标点/空格时不触发，不出「..」或「。。」。
+        let now = Date()
+        if mode == .chinese || mode == .english,
+           let last = lastSpaceTap, now.timeIntervalSince(last) < 0.45,
+           let before = textDocumentProxy.documentContextBeforeInput,
+           before.hasSuffix(" "),
+           let prev = before.dropLast().last, prev.isLetter || prev.isNumber {
+            hideCommitStrip()
+            textDocumentProxy.deleteBackward()
+            if mode == .english {
+                textDocumentProxy.insertText(". ")
+                if shift == .off {
+                    shift = .on
+                    rebuildRows()
+                }
+            } else {
+                textDocumentProxy.insertText("。")
+            }
+            lastSpaceTap = nil
+            return
+        }
+        lastSpaceTap = now
         hideCommitStrip()
         textDocumentProxy.insertText(" ")
     }
 
     private func tapReturn() {
+        lastSpaceTap = nil
         if mode == .chinese, let committed = engine.commitRaw() {
             if !committed.isEmpty { textDocumentProxy.insertText(committed) }
             updateUI()
