@@ -775,6 +775,80 @@ final class QingjianUITests: XCTestCase {
     // MARK: - 辅助
 
     /// 切到青简键盘（最多 6 次）。注意：青简是扩展进程的 UI，app.keyboards 查不到它，键都在 App 级查。
+
+    /// 符号页分类：常用/标点/数学/货币/箭头切换、中文标点上屏、
+    /// 用过的符号按次数进常用置顶、重进符号页回到上次分类。
+    func testSymbolCategoriesAndFrequentPinning() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        // 123 页 -> #+= 进符号页，默认常用类，中文逗号在置顶里
+        app.buttons["key_123"].tap()
+        XCTAssertTrue(app.buttons["key_symbol_page"].waitForExistence(timeout: 5))
+        app.buttons["key_symbol_page"].tap()
+        XCTAssertTrue(app.buttons["symbolCat_frequent"].waitForExistence(timeout: 5),
+                      "符号页分类标签没出现")
+        app.buttons["symbolCat_frequent"].tap()
+        let comma = app.buttons["key_punct_ff0c"]
+        XCTAssertTrue(comma.waitForExistence(timeout: 5), "常用页应有中文逗号")
+        comma.tap()
+
+        // 数学类：× 点一次、÷ 点三次（次数最高，应进常用置顶第一）
+        app.buttons["symbolCat_math"].tap()
+        XCTAssertTrue(app.buttons["key_punct_d7"].waitForExistence(timeout: 5), "数学类应有 ×")
+        app.buttons["key_punct_d7"].tap()
+        for _ in 0..<3 { app.buttons["key_punct_f7"].tap() }
+
+        // 货币类 ¥、箭头类 →、标点类 《
+        app.buttons["symbolCat_currency"].tap()
+        XCTAssertTrue(app.buttons["key_punct_a5"].waitForExistence(timeout: 5), "货币类应有 ¥")
+        app.buttons["key_punct_a5"].tap()
+        app.buttons["symbolCat_arrows"].tap()
+        XCTAssertTrue(app.buttons["key_punct_2192"].waitForExistence(timeout: 5), "箭头类应有 →")
+        app.buttons["key_punct_2192"].tap()
+        app.buttons["symbolCat_punctuation"].tap()
+        XCTAssertTrue(app.buttons["key_punct_300a"].waitForExistence(timeout: 5), "标点类应有 《")
+        app.buttons["key_punct_300a"].tap()
+
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value.contains("，×÷÷÷¥→《"),
+                      "符号上屏顺序不对，实际 \(value)")
+
+        // 回数字页再进符号页：应停在上次的标点类（《 直接可见，不用点标签）
+        app.buttons["key_symbol_back_numbers"].tap()
+        XCTAssertTrue(app.buttons["key_1"].waitForExistence(timeout: 5), "应回到数字页")
+        app.buttons["key_symbol_page"].tap()
+        XCTAssertTrue(app.buttons["key_punct_300a"].waitForExistence(timeout: 5),
+                      "重进符号页应回到上次的标点类")
+
+        // 常用页：÷ 用了 3 次居首，排在只用 1 次的 ， 前面
+        app.buttons["symbolCat_frequent"].tap()
+        let divide = app.buttons["key_punct_f7"]
+        XCTAssertTrue(divide.waitForExistence(timeout: 5), "常用页应有 ÷")
+        XCTAssertTrue(comma.exists, "常用页应仍有 ，")
+        XCTAssertTrue(divide.frame.minY < comma.frame.minY
+                      || (abs(divide.frame.minY - comma.frame.minY) < 1
+                          && divide.frame.minX < comma.frame.minX),
+                      "÷ 次数最高应在常用置顶排在 ， 前面")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "symbol-categories"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {

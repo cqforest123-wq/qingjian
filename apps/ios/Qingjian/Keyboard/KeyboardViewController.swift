@@ -13,6 +13,7 @@ final class KeyboardViewController: UIInputViewController {
         appearance.theme.palette(systemStyle: traitCollection.userInterfaceStyle)
     }
     private var mode: Mode = .chinese
+    private var symbolCategory: SymbolCatalog.Category = .frequent
     private var modeBeforeNumbers: Mode = .chinese
     private var shift: Shift = .off
     private var lastShiftTap: Date?
@@ -110,9 +111,7 @@ final class KeyboardViewController: UIInputViewController {
             rootStack.addArrangedSubview(makeDirectRow(["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""]))
             rootStack.addArrangedSubview(makeSymbolThirdRow(pageKey: "#+=", puncts: [".", ",", "?", "!", "'"]))
         case .symbols:
-            rootStack.addArrangedSubview(makeDirectRow(["[", "]", "{", "}", "#", "%", "^", "*", "+", "="]))
-            rootStack.addArrangedSubview(makeDirectRow(["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"]))
-            rootStack.addArrangedSubview(makeSymbolThirdRow(pageKey: "123", puncts: [".", ",", "?", "!", "…"]))
+            rootStack.addArrangedSubview(makeSymbolPanel())
         }
         rootStack.addArrangedSubview(makeBottomRow())
         updateUI()
@@ -415,8 +414,7 @@ final class KeyboardViewController: UIInputViewController {
         let row = makeRowStack()
         let page = makeKeyButton(title: pageKey, id: "key_symbol_page") { [weak self] in
             guard let self else { return }
-            self.mode = self.mode == .numbers ? .symbols : .numbers
-            self.rebuildRows()
+            self.switchMode(self.mode == .numbers ? .symbols : .numbers)
         }
         page.backgroundColor = palette.functionKey
         row.addArrangedSubview(page)
@@ -427,6 +425,104 @@ final class KeyboardViewController: UIInputViewController {
         }
         row.addArrangedSubview(makeBackspaceButton())
         return row
+    }
+
+    /// 符号页：常用/标点/数学/货币/箭头/其他分类标签 + 可滚动网格。
+    /// 点符号上屏并记使用次数，常用页按次数置顶（下次进常用页生效，
+    /// 不当场重排免得键在手指底下跑）。标签行带 123 回数字页与退格。
+    private func makeSymbolPanel() -> UIView {
+        let panel = UIView()
+        let rowHeight = appearance.height.points
+        panel.heightAnchor.constraint(
+            equalToConstant: rowHeight * 3 + appearance.spacing.points * 2).isActive = true
+
+        let tabs = UIStackView()
+        tabs.axis = .horizontal
+        tabs.spacing = appearance.spacing.points
+        tabs.distribution = .fill
+        tabs.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(tabs)
+
+        let back = makeKeyButton(title: "123", id: "key_symbol_back_numbers") { [weak self] in
+            self?.switchMode(.numbers)
+        }
+        back.titleLabel?.font = .systemFont(ofSize: 14)
+        back.backgroundColor = palette.functionKey
+        back.widthAnchor.constraint(equalToConstant: 40).isActive = true
+        tabs.addArrangedSubview(back)
+
+        var firstTab: UIButton?
+        for category in SymbolCatalog.Category.allCases {
+            let selected = category == symbolCategory
+            let tab = makeKeyButton(
+                title: category.title, id: "symbolCat_\(category.rawValue)"
+            ) { [weak self] in
+                guard let self else { return }
+                self.symbolCategory = category
+                SymbolCatalog.lastCategory = category
+                self.rebuildRows()
+            }
+            tab.titleLabel?.font = .systemFont(ofSize: 15, weight: selected ? .bold : .regular)
+            tab.backgroundColor = selected ? palette.key : palette.functionKey
+            tabs.addArrangedSubview(tab)
+            if let firstTab {
+                tab.widthAnchor.constraint(equalTo: firstTab.widthAnchor).isActive = true
+            } else {
+                firstTab = tab
+            }
+        }
+        let backspace = makeBackspaceButton()
+        backspace.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        tabs.addArrangedSubview(backspace)
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.showsVerticalScrollIndicator = false
+        scroll.accessibilityIdentifier = "symbolScroll"
+        panel.addSubview(scroll)
+
+        let grid = UIStackView()
+        grid.axis = .vertical
+        grid.spacing = appearance.spacing.points
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(grid)
+
+        let symbols = SymbolCatalog.symbols(in: symbolCategory)
+        let perRow = 10
+        for start in stride(from: 0, to: symbols.count, by: perRow) {
+            let row = makeRowStack()
+            for symbol in symbols[start..<min(start + perRow, symbols.count)] {
+                let key = makeKeyButton(title: symbol, id: Self.directKeyId(symbol)) { [weak self] in
+                    self?.textDocumentProxy.insertText(symbol)
+                    SymbolCatalog.recordUse(symbol)
+                }
+                key.titleLabel?.font = .systemFont(ofSize: 18)
+                row.addArrangedSubview(key)
+            }
+            // 末行不满 10 个时补空位，键宽与整行一致不拉伸。
+            for _ in row.arrangedSubviews.count..<perRow {
+                row.addArrangedSubview(UIView())
+            }
+            grid.addArrangedSubview(row)
+        }
+
+        NSLayoutConstraint.activate([
+            tabs.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            tabs.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            tabs.topAnchor.constraint(equalTo: panel.topAnchor),
+            tabs.heightAnchor.constraint(equalToConstant: 36),
+            scroll.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            scroll.topAnchor.constraint(
+                equalTo: tabs.bottomAnchor, constant: appearance.spacing.points),
+            scroll.bottomAnchor.constraint(equalTo: panel.bottomAnchor),
+            grid.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            grid.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            grid.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            grid.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            grid.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+        ])
+        return panel
     }
 
     private static func directKeyId(_ k: String) -> String {
@@ -552,6 +648,9 @@ final class KeyboardViewController: UIInputViewController {
         }
         if mode == .chinese && newMode != .chinese {
             commitCompositionIfNeeded()
+        }
+        if newMode == .symbols {
+            symbolCategory = SymbolCatalog.lastCategory
         }
         mode = newMode
         if newMode == .chinese { shift = .off }

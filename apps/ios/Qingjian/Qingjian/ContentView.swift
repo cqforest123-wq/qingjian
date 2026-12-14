@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var fuzzyMask = QingjianEngine.fuzzyMaskPref
     @State private var shuangpinCode = QingjianEngine.shuangpinCodePref
     @State private var traditionalCode = QingjianEngine.traditionalCodePref
+    @State private var symbolMessage = ""
     @State private var learningLanguage = QingjianEngine.learningLanguagePref
     @State private var personal: [(word: String, english: String)] = []
     @State private var newWord = ""
@@ -228,6 +229,22 @@ struct ContentView: View {
                         QingjianEngine.shared.applyTraditionalPref()
                     }
                     Text("候选与上屏换成所选字形，如「开发」出「開發」、「这里」台湾出「這裡」、香港出「這裏」。只换字形不换用语；词库与学习仍是简体，改回简体后已学到的照样管用。")
+                        .font(.footnote)
+                }
+                Section("符号页") {
+                    Text("键盘 123 页点 #+= 进符号页，分常用、标点、数学、货币、箭头、其他六类，中文标点在标点类最前面。常用页按你用过的次数置顶，没用过时先给中文写作最常用的标点；记录只存符号和次数、不存上下文。")
+                        .font(.footnote)
+                    Button("清除常用符号记录") {
+                        SymbolCatalog.clearUsage()
+                        symbolMessage = "已清除，常用页回到默认置顶"
+                    }
+                    .accessibilityIdentifier("symbolClearUsageButton")
+                    if !symbolMessage.isEmpty {
+                        Text(symbolMessage)
+                            .font(.footnote)
+                            .accessibilityIdentifier("symbolMessage")
+                    }
+                    Text("手写与笔画暂不提供：引擎没有手写识别模型与笔画数据，硬凑入口只会误认；生僻字可先用拼音或拆字，符号走上面的分类页。")
                         .font(.footnote)
                 }
                 Section("个人词库") {
