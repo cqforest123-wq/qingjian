@@ -32,6 +32,12 @@ final class KeyboardViewController: UIInputViewController {
     private var didLongPressBackspace = false
     /// 长按候选的释义详情面板（全部释义+词性+音标，点一条上屏那条英文）。
     private var detailPanel: UIView?
+    /// 候选栏容器（上屏学习条盖在它上面）。
+    private var candidateBarContainer: UIView?
+    /// 上屏学习条：中文上屏后短暂显示「中文 英文 音标」+ 收藏钮，
+    /// 趁刚打完这个词再看一眼英文；继续打字或 3 秒后自动消失，不挡节奏。
+    private var commitStrip: UIView?
+    private var commitStripTimer: Timer?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -60,6 +66,7 @@ final class KeyboardViewController: UIInputViewController {
         // 扩展进程常驻：上次收起时没上屏的组句是残留，清掉再开始，
         // 不然切 App 回来拼音接着上次的、拼出重复词。
         engine.reset()
+        hideCommitStrip()
         engine.reportExtensionDiagnostics()
         captureClipboardIfChanged()
         updateUI()
@@ -77,6 +84,7 @@ final class KeyboardViewController: UIInputViewController {
         engine.flush()
         engine.reportExtensionDiagnostics()
         hideGlossDetail()
+        hideCommitStrip()
     }
 
     // MARK: - UI 骨架
@@ -100,6 +108,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func rebuildRows() {
+        hideCommitStrip()
         view.backgroundColor = palette.background
         for v in rootStack.arrangedSubviews {
             rootStack.removeArrangedSubview(v)
@@ -139,6 +148,7 @@ final class KeyboardViewController: UIInputViewController {
         container.layer.cornerRadius = 8
         container.heightAnchor.constraint(
             equalToConstant: appearance.candidateBarHeight).isActive = true
+        candidateBarContainer = container
 
         let bar = UIStackView()
         bar.axis = .horizontal
@@ -253,6 +263,91 @@ final class KeyboardViewController: UIInputViewController {
         glossButtons.append(gloss)
         stack.addArrangedSubview(gloss)
         return cell
+    }
+
+    // MARK: - 上屏学习条
+
+    /// 中文候选上屏后调用：候选栏短暂变成学习条，
+    /// 「你好  hello /həˈloʊ/」+ ☆收藏。只在上屏文本与候选词
+    /// 完全一致时显示（整句上屏时首选释义对不上整句，不误导）。
+    private func showCommitStrip(word: String, sense: QingjianEngine.GlossSense) {
+        guard let container = candidateBarContainer, !sense.text.isEmpty else { return }
+        hideCommitStrip()
+        let strip = UIView()
+        strip.backgroundColor = palette.candidateBar
+        strip.layer.cornerRadius = 8
+        strip.accessibilityIdentifier = "commitStrip"
+        strip.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(strip)
+        NSLayoutConstraint.activate([
+            strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            strip.topAnchor.constraint(equalTo: container.topAnchor),
+            strip.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.spacing = 8
+        row.alignment = .center
+        row.translatesAutoresizingMaskIntoConstraints = false
+        strip.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: strip.leadingAnchor, constant: 14),
+            row.trailingAnchor.constraint(equalTo: strip.trailingAnchor, constant: -10),
+            row.topAnchor.constraint(equalTo: strip.topAnchor),
+            row.bottomAnchor.constraint(equalTo: strip.bottomAnchor),
+        ])
+        let label = UILabel()
+        label.text = sense.ipa.isEmpty
+            ? "\(word)  \(sense.text)"
+            : "\(word)  \(sense.text) \(sense.ipa)"
+        label.font = .systemFont(ofSize: 17, weight: .medium)
+        label.textColor = palette.text
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.7
+        label.accessibilityIdentifier = "commitStripLabel"
+        row.addArrangedSubview(label)
+        let star = UIButton(type: .system)
+        let collected = engine.wordbookContains(chinese: word, english: sense.text)
+        star.setTitle(collected ? "★已收藏" : "☆收藏", for: .normal)
+        star.titleLabel?.font = .systemFont(ofSize: 14)
+        star.backgroundColor = palette.key
+        star.setTitleColor(palette.text, for: .normal)
+        star.layer.cornerRadius = 5
+        star.widthAnchor.constraint(equalToConstant: 76).isActive = true
+        star.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        star.accessibilityIdentifier = "commitCollect"
+        star.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if self.engine.wordbookContains(chinese: word, english: sense.text) {
+                self.engine.wordbookRemove(chinese: word, english: sense.text)
+            } else {
+                self.engine.wordbookAdd(
+                    chinese: word, english: sense.text,
+                    ipa: sense.ipa, pos: sense.pos)
+            }
+            let now = self.engine.wordbookContains(chinese: word, english: sense.text)
+            star.setTitle(now ? "★已收藏" : "☆收藏", for: .normal)
+            // 点了收藏说明在看，多留一会儿再消失。
+            self.restartCommitStripTimer()
+        }, for: .touchUpInside)
+        row.addArrangedSubview(star)
+        commitStrip = strip
+        restartCommitStripTimer()
+    }
+
+    private func restartCommitStripTimer() {
+        commitStripTimer?.invalidate()
+        commitStripTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: false) {
+            [weak self] _ in self?.hideCommitStrip()
+        }
+    }
+
+    private func hideCommitStrip() {
+        commitStripTimer?.invalidate()
+        commitStripTimer = nil
+        commitStrip?.removeFromSuperview()
+        commitStrip = nil
     }
 
     // MARK: - 长按候选：释义详情面板
@@ -1090,10 +1185,12 @@ final class KeyboardViewController: UIInputViewController {
             }
             return
         }
+        hideCommitStrip()
         if engine.push(ch) { updateUI() }
     }
 
     private func tapBackspace() {
+        hideCommitStrip()
         if didLongPressBackspace {
             didLongPressBackspace = false
             return
@@ -1106,12 +1203,17 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func tapCandidate(_ index: Int) {
-        guard mode == .chinese, let committed = engine.select(index) else { return }
+        guard mode == .chinese else { return }
+        let detail = engine.glossDetail(index)
+        guard let committed = engine.select(index) else { return }
         if !committed.isEmpty {
             textDocumentProxy.insertText(committed)
             engine.flush()
         }
         updateUI()
+        if let detail, committed == detail.word, let sense = detail.senses.first {
+            showCommitStrip(word: detail.word, sense: sense)
+        }
     }
 
     /// 点译词：上屏英文单词，组合按选中文候选一样推进。
@@ -1125,14 +1227,21 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func tapSpace() {
-        if mode == .chinese, let committed = engine.space() {
-            if !committed.isEmpty {
-                textDocumentProxy.insertText(committed)
-                engine.flush()
+        if mode == .chinese {
+            let detail = engine.glossDetail(0)
+            if let committed = engine.space() {
+                if !committed.isEmpty {
+                    textDocumentProxy.insertText(committed)
+                    engine.flush()
+                }
+                updateUI()
+                if let detail, committed == detail.word, let sense = detail.senses.first {
+                    showCommitStrip(word: detail.word, sense: sense)
+                }
+                return
             }
-            updateUI()
-            return
         }
+        hideCommitStrip()
         textDocumentProxy.insertText(" ")
     }
 

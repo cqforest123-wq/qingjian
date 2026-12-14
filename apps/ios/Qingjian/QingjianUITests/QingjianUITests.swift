@@ -1165,6 +1165,54 @@ final class QingjianUITests: XCTestCase {
         add(light)
     }
 
+    /// 上屏学习条：点中文候选上屏后，候选栏短暂显示
+    /// 「你好 hello 音标」+ 收藏钮；点收藏变已收藏；
+    /// 继续打字学习条立刻消失、不挡节奏。
+    func testCommitStripShowsEnglishAndCollects() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        typeKeys(app, "nihao")
+        let cand0 = app.buttons["candidate_0"]
+        XCTAssertTrue(cand0.waitForExistence(timeout: 5))
+        XCTAssertEqual(cand0.label, "你好")
+        cand0.tap()
+        let stripLabel = app.staticTexts["commitStripLabel"]
+        XCTAssertTrue(stripLabel.waitForExistence(timeout: 5), "上屏学习条没出现")
+        XCTAssertTrue(stripLabel.label.contains("你好"), "学习条应显中文，实际 \(stripLabel.label)")
+        XCTAssertTrue(stripLabel.label.contains("hello"), "学习条应显英文，实际 \(stripLabel.label)")
+        let collect = app.buttons["commitCollect"]
+        XCTAssertTrue(collect.exists, "学习条收藏钮没出现")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "commit-strip-nihao-hello"
+        shot.lifetime = .keepAlways
+        add(shot)
+        if collect.label.contains("☆") {
+            collect.tap()
+            XCTAssertTrue(
+                app.buttons["commitCollect"].label.contains("★"),
+                "点收藏后应变已收藏，实际 \(app.buttons["commitCollect"].label)")
+            // 恢复未收藏，避免污染生词本给其他测试
+            app.buttons["commitCollect"].tap()
+        }
+        typeKeys(app, "x")
+        XCTAssertFalse(
+            app.staticTexts["commitStripLabel"].exists,
+            "继续打字后学习条应消失")
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {
