@@ -726,15 +726,16 @@ private struct KeyboardAppearancePreview: View {
 
     var body: some View {
         VStack(spacing: settings.spacing.points) {
-            HStack(spacing: settings.spacing.points) {
-                Text("你好")
-                    .frame(maxWidth: .infinity)
-                Text("hello")
-                    .font(.caption)
-                    .frame(maxWidth: .infinity)
+            // 候选栏预览与键盘一致：双行常显（中文 + 蓝色英文，首选带音标）。
+            HStack(spacing: 2) {
+                previewCandidate("你好", "hello /həˈloʊ/", highlighted: true)
+                previewCandidate("您好", "hello", highlighted: false)
+                previewCandidate("你号", "", highlighted: false)
             }
-            .frame(height: 30)
-            .foregroundStyle(Color(uiColor: palette.text))
+            .padding(2)
+            .frame(height: settings.candidateBarHeight)
+            .background(Color(uiColor: palette.candidateBar))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
 
             ForEach(["qwertyuiop", "asdfghjkl", "zxcvbnm"], id: \.self) { row in
                 HStack(spacing: settings.spacing.points) {
@@ -745,7 +746,8 @@ private struct KeyboardAppearancePreview: View {
                             .frame(height: settings.height.points)
                             .background(Color(uiColor: palette.key))
                             .foregroundStyle(Color(uiColor: palette.text))
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                            .shadow(color: Color(uiColor: palette.keyShadow), radius: 0, y: 1)
                     }
                 }
                 .padding(.horizontal,
@@ -763,13 +765,31 @@ private struct KeyboardAppearancePreview: View {
                     .frame(height: settings.height.points)
                     .background(Color(uiColor: palette.key))
                     .foregroundStyle(Color(uiColor: palette.text))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .clipShape(RoundedRectangle(cornerRadius: 5))
+                            .shadow(color: Color(uiColor: palette.keyShadow), radius: 0, y: 1)
                 previewBottomKey("换行", width: settings.layout.returnWidth)
             }
         }
         .padding(6)
         .background(Color(uiColor: palette.background))
         .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func previewCandidate(_ chinese: String, _ english: String, highlighted: Bool) -> some View {
+        VStack(spacing: 0) {
+            Text(chinese)
+                .font(.system(size: 18))
+                .foregroundStyle(Color(uiColor: palette.text))
+            if !english.isEmpty {
+                Text(english)
+                    .font(.system(size: 12, weight: highlighted ? .semibold : .medium))
+                    .foregroundStyle(Color(uiColor: palette.gloss))
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(highlighted ? Color(uiColor: palette.key) : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     /// 底部功能键预览：宽度按布局取值等比缩放（列表比键盘窄，比例一致）。
@@ -780,7 +800,8 @@ private struct KeyboardAppearancePreview: View {
             .frame(width: width * 0.85, height: settings.height.points)
             .background(Color(uiColor: palette.functionKey))
             .foregroundStyle(Color(uiColor: palette.text))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+                            .shadow(color: Color(uiColor: palette.keyShadow), radius: 0, y: 1)
     }
 }
 

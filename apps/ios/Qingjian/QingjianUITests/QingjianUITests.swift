@@ -1124,6 +1124,47 @@ final class QingjianUITests: XCTestCase {
         return progress
     }
 
+
+    /// 界面原生化 + 英文常显：nihao 候选双行（你好 / hello 带音标），
+    /// 不用长按就看得见英文；留浅色与深色键盘全貌截图验收。
+    func testNativeKeyboardGlossAlwaysVisible() throws {
+        // 深色先设好再弹键盘：扩展出现时按系统外观取深色配色。
+        XCUIDevice.shared.appearance = .dark
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        typeKeys(app, "nihao")
+        let cand0 = app.buttons["candidate_0"]
+        XCTAssertTrue(cand0.waitForExistence(timeout: 5))
+        XCTAssertEqual(cand0.label, "你好")
+        let gloss0 = app.buttons["gloss_0"]
+        XCTAssertTrue(gloss0.waitForExistence(timeout: 5), "英文常显行没出现")
+        XCTAssertTrue(gloss0.label.contains("hello"), "首选英文应常显 hello，实际 \(gloss0.label)")
+        XCTAssertTrue(gloss0.label.contains("/h"), "首选英文应带音标，实际 \(gloss0.label)")
+        XCTAssertTrue(gloss0.isHittable, "英文行应可点（点上屏英文）")
+        let dark = XCTAttachment(screenshot: app.screenshot())
+        dark.name = "native-keyboard-dark-nihao"
+        dark.lifetime = .keepAlways
+        add(dark)
+        XCUIDevice.shared.appearance = .light
+        sleep(1)
+        let light = XCTAttachment(screenshot: app.screenshot())
+        light.name = "native-keyboard-light-nihao"
+        light.lifetime = .keepAlways
+        add(light)
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {

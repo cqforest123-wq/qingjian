@@ -24,6 +24,9 @@ final class KeyboardViewController: UIInputViewController {
     private var edgeConstraints: [NSLayoutConstraint] = []
     private var candidateButtons: [UIButton] = []
     private var glossButtons: [UIButton] = []
+    private var candidateCells: [UIView] = []
+    /// 首选候选音标缓存（候选词没变就不重复查详情）。
+    private var firstIpaCache: (word: String, gloss: String, ipa: String)?
     private var preeditLabel: UILabel!
     private var backspaceTimer: Timer?
     private var didLongPressBackspace = false
@@ -104,6 +107,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         candidateButtons = []
         glossButtons = []
+        candidateCells = []
         rootStack.addArrangedSubview(makeCandidateBar())
         switch mode {
         case .chinese, .english:
@@ -129,12 +133,26 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - 候选栏（候选 + 译词）
 
     private func makeCandidateBar() -> UIView {
+        // 整条候选栏亮底（近系统候选条），与下方键区拉开。
+        let container = UIView()
+        container.backgroundColor = palette.candidateBar
+        container.layer.cornerRadius = 8
+        container.heightAnchor.constraint(
+            equalToConstant: appearance.candidateBarHeight).isActive = true
+
         let bar = UIStackView()
         bar.axis = .horizontal
-        bar.spacing = appearance.spacing.points
+        bar.spacing = 2
         bar.distribution = .fill
         bar.alignment = .fill
-        bar.heightAnchor.constraint(equalToConstant: appearance.height.points + 4).isActive = true
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 2),
+            bar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -2),
+            bar.topAnchor.constraint(equalTo: container.topAnchor),
+            bar.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
 
         bar.addArrangedSubview(makeCursorButton(title: "‹", id: "cursorLeft") { [weak self] in
             if self?.engine.cursorLeft() == true { self?.updateUI() }
@@ -142,12 +160,12 @@ final class KeyboardViewController: UIInputViewController {
 
         let preedit = UILabel()
         preedit.textAlignment = .center
-        preedit.font = .systemFont(ofSize: 14)
-        preedit.textColor = palette.text
+        preedit.font = .systemFont(ofSize: 13)
+        preedit.textColor = palette.secondaryText
         preedit.adjustsFontSizeToFitWidth = true
         preedit.minimumScaleFactor = 0.6
         preedit.accessibilityIdentifier = "preeditLabel"
-        preedit.widthAnchor.constraint(equalToConstant: 62).isActive = true
+        preedit.widthAnchor.constraint(equalToConstant: 52).isActive = true
         preeditLabel = preedit
         bar.addArrangedSubview(preedit)
 
@@ -155,35 +173,41 @@ final class KeyboardViewController: UIInputViewController {
             if self?.engine.cursorRight() == true { self?.updateUI() }
         })
 
+        // 5 个候选格、首格加宽：英文释义常显要宽度，
+        // 格子太窄英文只能截断，学不到东西。
         let cells = UIStackView()
         cells.axis = .horizontal
-        cells.spacing = appearance.spacing.points
-        cells.distribution = .fillEqually
-        for i in 0..<6 {
+        cells.spacing = 2
+        cells.distribution = .fill
+        for i in 0..<5 {
             cells.addArrangedSubview(makeCandidateCell(i))
         }
+        if candidateCells.count == 5 {
+            candidateCells[0].widthAnchor.constraint(
+                equalTo: candidateCells[1].widthAnchor, multiplier: 1.5).isActive = true
+        }
         bar.addArrangedSubview(cells)
-        return bar
+        return container
     }
 
     private func makeCursorButton(title: String, id: String, action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system)
         b.setTitle(title, for: .normal)
-        b.titleLabel?.font = .systemFont(ofSize: 20, weight: .bold)
-        b.backgroundColor = palette.functionKey
-        b.setTitleColor(palette.text, for: .normal)
-        b.layer.cornerRadius = 6
-        b.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        b.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
+        b.setTitleColor(palette.secondaryText, for: .normal)
+        b.widthAnchor.constraint(equalToConstant: 20).isActive = true
         b.accessibilityIdentifier = id
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
     }
 
-    /// 一个候选格：上半候选字（点上屏中文），下半英文译词（点上屏英文）。
+    /// 一个候选格：上行中文（点上屏中文），下行英文释义常显（点上屏英文）。
+    /// 日常打字顺便学英文是核心功能，英文不藏长按里、字号颜色都要看得见。
     private func makeCandidateCell(_ i: Int) -> UIView {
         let cell = UIView()
-        cell.backgroundColor = palette.key
-        cell.layer.cornerRadius = 6
+        cell.backgroundColor = .clear
+        cell.layer.cornerRadius = 8
+        candidateCells.append(cell)
         let stack = UIStackView()
         stack.axis = .vertical
         stack.spacing = 0
@@ -197,7 +221,7 @@ final class KeyboardViewController: UIInputViewController {
         ])
 
         let cand = UIButton(type: .system)
-        cand.titleLabel?.font = .systemFont(ofSize: 16)
+        cand.titleLabel?.font = .systemFont(ofSize: 18)
         cand.titleLabel?.adjustsFontSizeToFitWidth = true
         cand.titleLabel?.minimumScaleFactor = 0.6
         cand.setTitleColor(palette.text, for: .normal)
@@ -212,14 +236,15 @@ final class KeyboardViewController: UIInputViewController {
         stack.addArrangedSubview(cand)
 
         let gloss = UIButton(type: .system)
-        gloss.titleLabel?.font = .systemFont(ofSize: 10)
+        gloss.titleLabel?.font = .systemFont(ofSize: i == 0 ? 12.5 : 12,
+                                             weight: i == 0 ? .semibold : .medium)
         gloss.titleLabel?.adjustsFontSizeToFitWidth = true
-        gloss.titleLabel?.minimumScaleFactor = 0.55
+        gloss.titleLabel?.minimumScaleFactor = 0.7
         gloss.titleLabel?.lineBreakMode = .byTruncatingTail
-        gloss.setTitleColor(palette.secondaryText, for: .normal)
+        gloss.setTitleColor(palette.gloss, for: .normal)
         gloss.accessibilityIdentifier = "gloss_\(i)"
         gloss.tag = i
-        gloss.heightAnchor.constraint(equalToConstant: 17).isActive = true
+        gloss.heightAnchor.constraint(equalToConstant: 19).isActive = true
         gloss.addAction(UIAction { [weak self] _ in self?.tapGloss(i) }, for: .touchUpInside)
         let glossLP = UILongPressGestureRecognizer(
             target: self, action: #selector(candidateLongPress(_:)))
@@ -302,7 +327,7 @@ final class KeyboardViewController: UIInputViewController {
             b.contentHorizontalAlignment = .leading
             b.backgroundColor = palette.key
             b.setTitleColor(palette.text, for: .normal)
-            b.layer.cornerRadius = 6
+            b.layer.cornerRadius = 5
             b.heightAnchor.constraint(equalToConstant: 38).isActive = true
             b.accessibilityIdentifier = "glossDetail_\(senseIndex)"
             b.addAction(UIAction { [weak self] _ in
@@ -319,7 +344,7 @@ final class KeyboardViewController: UIInputViewController {
             star.titleLabel?.font = .systemFont(ofSize: 14)
             star.backgroundColor = palette.key
             star.setTitleColor(palette.text, for: .normal)
-            star.layer.cornerRadius = 6
+            star.layer.cornerRadius = 5
             star.widthAnchor.constraint(equalToConstant: 76).isActive = true
             star.accessibilityIdentifier = "glossCollect_\(senseIndex)"
             star.addAction(UIAction { [weak self] _ in
@@ -409,10 +434,12 @@ final class KeyboardViewController: UIInputViewController {
 
     private func makeThirdLetterRow(upper: Bool) -> UIStackView {
         let row = makeRowStack()
-        let shiftBtn = makeKeyButton(title: shift == .caps ? "⇪" : "⇧", id: "key_shift") { [weak self] in
+        let shiftBtn = makeKeyButton(title: "", id: "key_shift") { [weak self] in
             self?.tapShift()
         }
-        shiftBtn.backgroundColor = palette.functionKey
+        setKeySymbol(shiftBtn, shift == .caps ? "capslock.fill" : "shift")
+        // Shift 激活时白底黑图（系统键盘式），未激活灰底。
+        shiftBtn.backgroundColor = shift == .off ? palette.functionKey : palette.key
         row.addArrangedSubview(shiftBtn)
         for ch in "zxcvbnm" {
             let title = upper ? String(ch).uppercased() : String(ch)
@@ -663,7 +690,7 @@ final class KeyboardViewController: UIInputViewController {
             button.contentHorizontalAlignment = .leading
             button.backgroundColor = palette.key
             button.setTitleColor(palette.text, for: .normal)
-            button.layer.cornerRadius = 6
+            button.layer.cornerRadius = 5
             button.heightAnchor.constraint(equalToConstant: 40).isActive = true
             button.accessibilityIdentifier = "clipboardEntry_\(index)"
             button.addAction(UIAction { [weak self] _ in
@@ -785,7 +812,7 @@ final class KeyboardViewController: UIInputViewController {
             button.contentHorizontalAlignment = .leading
             button.backgroundColor = palette.key
             button.setTitleColor(palette.text, for: .normal)
-            button.layer.cornerRadius = 6
+            button.layer.cornerRadius = 5
             button.heightAnchor.constraint(equalToConstant: 40).isActive = true
             button.accessibilityIdentifier = "phraseEntry_\(index)"
             button.addAction(UIAction { [weak self] _ in
@@ -845,24 +872,44 @@ final class KeyboardViewController: UIInputViewController {
         return row
     }
 
+    /// 系统键盘式按键：圆角约 5pt + 底部一道细阴影（键下沿）。
+    private func applyKeyStyle(_ view: UIView) {
+        view.layer.cornerRadius = 5
+        view.layer.shadowColor = palette.keyShadow.cgColor
+        view.layer.shadowOffset = CGSize(width: 0, height: 1)
+        view.layer.shadowRadius = 0
+        view.layer.shadowOpacity = 1
+        view.layer.masksToBounds = false
+    }
+
     private func makeKeyButton(title: String, id: String, action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system)
         b.setTitle(title, for: .normal)
-        b.titleLabel?.font = .systemFont(ofSize: 20)
+        b.titleLabel?.font = .systemFont(ofSize: 22)
         b.titleLabel?.adjustsFontSizeToFitWidth = true
         b.titleLabel?.minimumScaleFactor = 0.6
         b.setTitleColor(palette.text, for: .normal)
+        b.tintColor = palette.text
         b.backgroundColor = palette.key
-        b.layer.cornerRadius = 6
+        applyKeyStyle(b)
         b.accessibilityIdentifier = id
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
     }
 
+    /// 功能键改用 SF Symbol 图标（地球仪/Shift/退格），与系统键盘同一套符号。
+    private func setKeySymbol(_ button: UIButton, _ name: String, size: CGFloat = 19) {
+        button.setTitle(nil, for: .normal)
+        button.setImage(UIImage(systemName: name,
+                                withConfiguration: UIImage.SymbolConfiguration(pointSize: size)),
+                        for: .normal)
+    }
+
     private func makeBackspaceButton() -> UIButton {
-        let b = makeKeyButton(title: "⌫", id: "backspace") { [weak self] in
+        let b = makeKeyButton(title: "", id: "backspace") { [weak self] in
             self?.tapBackspace()
         }
+        setKeySymbol(b, "delete.left")
         b.backgroundColor = palette.functionKey
         b.setTitleColor(palette.text, for: .normal)
         let lp = UILongPressGestureRecognizer(target: self, action: #selector(backspaceLongPress(_:)))
@@ -878,9 +925,10 @@ final class KeyboardViewController: UIInputViewController {
         row.distribution = .fill
         row.heightAnchor.constraint(equalToConstant: appearance.height.points).isActive = true
 
-        let globe = makeKeyButton(title: "🌐", id: "key_globe") { [weak self] in
+        let globe = makeKeyButton(title: "", id: "key_globe") { [weak self] in
             self?.advanceToNextInputMode()
         }
+        setKeySymbol(globe, "globe", size: 20)
         globe.backgroundColor = palette.functionKey
         globe.widthAnchor.constraint(equalToConstant: appearance.layout.globeWidth).isActive = true
         row.addArrangedSubview(globe)
@@ -937,6 +985,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.tapSpace()
         }
         space.titleLabel?.font = .systemFont(ofSize: 16)
+        space.setTitleColor(palette.secondaryText, for: .normal)
         row.addArrangedSubview(space)
 
         let ret = makeKeyButton(title: "换行", id: "key_return") { [weak self] in
@@ -1120,7 +1169,32 @@ final class KeyboardViewController: UIInputViewController {
             b.setTitle(i < cands.count ? cands[i] : "", for: .normal)
         }
         for (i, b) in glossButtons.enumerated() {
-            b.setTitle(i < glosses.count ? glosses[i] : "", for: .normal)
+            var title = i < glosses.count ? glosses[i] : ""
+            // 首选英文带音标一起常显（如 hello /həˈloʊ/），打字顺便学发音。
+            if i == 0, !title.isEmpty, let first = cands.first {
+                if firstIpaCache?.word != first || firstIpaCache?.gloss != title {
+                    let ipa = engine.glossDetail(0)?.senses.first?.ipa ?? ""
+                    firstIpaCache = (first, title, ipa)
+                }
+                if let ipa = firstIpaCache?.ipa, !ipa.isEmpty {
+                    title = "\(title) \(ipa)"
+                }
+            }
+            b.setTitle(title, for: .normal)
+            // 没释义只显中文：英文行留固定高但空着，
+            // 各格中文上下对齐，候选栏高度也不随释义有无跳动。
+        }
+        // 首选格高亮（系统候选式），其余透明；没候选时不高亮。
+        for (i, cell) in candidateCells.enumerated() {
+            cell.backgroundColor = (i == 0 && !cands.isEmpty) ? palette.key : .clear
+            if i == 0 && !cands.isEmpty {
+                cell.layer.shadowColor = palette.keyShadow.cgColor
+                cell.layer.shadowOffset = CGSize(width: 0, height: 1)
+                cell.layer.shadowRadius = 0
+                cell.layer.shadowOpacity = 1
+            } else {
+                cell.layer.shadowOpacity = 0
+            }
         }
     }
 }
