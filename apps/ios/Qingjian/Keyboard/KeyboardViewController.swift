@@ -45,6 +45,10 @@ final class KeyboardViewController: UIInputViewController {
     private var idleStripKey: String?
     private var idleRevealed = false
     private var idleDailyCache: (day: String, word: QingjianEngine.DailyWord?)?
+    /// 候选展开钮与展开面板：引擎最多给 32 个候选，候选栏只露 5 个，
+    /// 其余以前够不着；点 ∨ 展开全部（中文+英文双行），点选上屏。
+    private var expandButton: UIButton?
+    private var expandedPanel: UIView?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -92,6 +96,7 @@ final class KeyboardViewController: UIInputViewController {
         engine.reportExtensionDiagnostics()
         hideGlossDetail()
         hideCommitStrip()
+        hideExpandedPanel()
     }
 
     // MARK: - UI 骨架
@@ -117,6 +122,7 @@ final class KeyboardViewController: UIInputViewController {
     private func rebuildRows() {
         hideIdleStrip()
         hideCommitStrip()
+        hideExpandedPanel()
         view.backgroundColor = palette.background
         for v in rootStack.arrangedSubviews {
             rootStack.removeArrangedSubview(v)
@@ -205,7 +211,174 @@ final class KeyboardViewController: UIInputViewController {
                 equalTo: candidateCells[1].widthAnchor, multiplier: 1.5).isActive = true
         }
         bar.addArrangedSubview(cells)
+
+        // 展开钮：候选超过 5 个才露出来（updateUI 控制显隐），
+        // 样式照系统键盘候选条右端的 ∨。
+        let expand = UIButton(type: .system)
+        expand.setImage(UIImage(systemName: "chevron.down",
+                                withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)),
+                        for: .normal)
+        expand.tintColor = palette.secondaryText
+        expand.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        expand.accessibilityIdentifier = "candidateExpand"
+        expand.accessibilityLabel = "展开全部候选"
+        expand.isHidden = true
+        expand.addAction(UIAction { [weak self] _ in self?.toggleExpandedPanel() }, for: .touchUpInside)
+        expandButton = expand
+        bar.addArrangedSubview(expand)
         return container
+    }
+
+    // MARK: - 候选展开面板
+
+    private func toggleExpandedPanel() {
+        if expandedPanel != nil { hideExpandedPanel() } else { showExpandedPanel() }
+    }
+
+    private func hideExpandedPanel() {
+        expandedPanel?.removeFromSuperview()
+        expandedPanel = nil
+    }
+
+    /// 展开全部候选：盖住键区的面板，4 列网格可滚动，
+    /// 每格中文+英文双行（英文常显不打折），点中文上屏中文、
+    /// 点英文上屏英文，选完自动收起；∧ 或再点 ∨ 收起不选。
+    private func showExpandedPanel() {
+        guard mode == .chinese, engine.isComposing,
+              let container = candidateBarContainer else { return }
+        let cands = engine.candidates
+        let glosses = engine.candidateGlosses
+        guard cands.count > 5 else { return }
+        hideExpandedPanel()
+        hideGlossDetail()
+        let panel = UIView()
+        panel.backgroundColor = palette.background
+        panel.layer.cornerRadius = 8
+        panel.layer.shadowColor = palette.keyShadow.cgColor
+        panel.layer.shadowOffset = CGSize(width: 0, height: 1)
+        panel.layer.shadowRadius = 0
+        panel.layer.shadowOpacity = 1
+        panel.accessibilityIdentifier = "expandedCandidatePanel"
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(panel)
+        NSLayoutConstraint.activate([
+            panel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: appearance.spacing.points),
+            panel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -appearance.spacing.points),
+            panel.topAnchor.constraint(equalTo: container.bottomAnchor, constant: appearance.spacing.points),
+            panel.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -appearance.spacing.points),
+        ])
+
+        let header = UIStackView()
+        header.axis = .horizontal
+        header.alignment = .center
+        header.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(header)
+        let title = UILabel()
+        title.text = "全部候选 · \(cands.count) 个"
+        title.font = .systemFont(ofSize: 13, weight: .medium)
+        title.textColor = palette.secondaryText
+        title.accessibilityIdentifier = "expandedTitle"
+        header.addArrangedSubview(title)
+        let close = UIButton(type: .system)
+        close.setImage(UIImage(systemName: "chevron.up",
+                               withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)),
+                       for: .normal)
+        close.tintColor = palette.secondaryText
+        close.widthAnchor.constraint(equalToConstant: 40).isActive = true
+        close.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        close.accessibilityIdentifier = "candidateExpandClose"
+        close.accessibilityLabel = "收起候选"
+        close.addAction(UIAction { [weak self] _ in self?.hideExpandedPanel() }, for: .touchUpInside)
+        header.addArrangedSubview(close)
+        NSLayoutConstraint.activate([
+            header.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 12),
+            header.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -4),
+            header.topAnchor.constraint(equalTo: panel.topAnchor, constant: 2),
+            header.heightAnchor.constraint(equalToConstant: 30),
+        ])
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.showsVerticalScrollIndicator = false
+        scroll.accessibilityIdentifier = "expandedScroll"
+        panel.addSubview(scroll)
+        let grid = UIStackView()
+        grid.axis = .vertical
+        grid.spacing = appearance.spacing.points
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(grid)
+        let perRow = 4
+        for start in stride(from: 0, to: cands.count, by: perRow) {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = appearance.spacing.points
+            row.distribution = .fillEqually
+            row.heightAnchor.constraint(equalToConstant: 56).isActive = true
+            for i in start..<min(start + perRow, cands.count) {
+                row.addArrangedSubview(makeExpandedCell(
+                    i, word: cands[i], gloss: i < glosses.count ? glosses[i] : ""))
+            }
+            for _ in row.arrangedSubviews.count..<perRow {
+                row.addArrangedSubview(UIView())
+            }
+            grid.addArrangedSubview(row)
+        }
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: appearance.spacing.points),
+            scroll.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -appearance.spacing.points),
+            scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 2),
+            scroll.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -appearance.spacing.points),
+            grid.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            grid.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            grid.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            grid.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            grid.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+        ])
+        expandedPanel = panel
+    }
+
+    private func makeExpandedCell(_ i: Int, word: String, gloss: String) -> UIView {
+        let cell = UIView()
+        cell.backgroundColor = palette.key
+        applyKeyStyle(cell)
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cell.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: cell.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: cell.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: cell.bottomAnchor),
+        ])
+        let cand = UIButton(type: .system)
+        cand.setTitle(word, for: .normal)
+        cand.titleLabel?.font = .systemFont(ofSize: 18)
+        cand.titleLabel?.adjustsFontSizeToFitWidth = true
+        cand.titleLabel?.minimumScaleFactor = 0.6
+        cand.setTitleColor(palette.text, for: .normal)
+        cand.accessibilityIdentifier = "expandedCandidate_\(i)"
+        cand.addAction(UIAction { [weak self] _ in
+            self?.hideExpandedPanel()
+            self?.tapCandidate(i)
+        }, for: .touchUpInside)
+        stack.addArrangedSubview(cand)
+        let glossBtn = UIButton(type: .system)
+        glossBtn.setTitle(gloss, for: .normal)
+        glossBtn.titleLabel?.font = .systemFont(ofSize: 12, weight: .medium)
+        glossBtn.titleLabel?.adjustsFontSizeToFitWidth = true
+        glossBtn.titleLabel?.minimumScaleFactor = 0.7
+        glossBtn.titleLabel?.lineBreakMode = .byTruncatingTail
+        glossBtn.setTitleColor(palette.gloss, for: .normal)
+        glossBtn.accessibilityIdentifier = "expandedGloss_\(i)"
+        glossBtn.heightAnchor.constraint(equalToConstant: 19).isActive = true
+        glossBtn.addAction(UIAction { [weak self] _ in
+            self?.hideExpandedPanel()
+            self?.tapGloss(i)
+        }, for: .touchUpInside)
+        stack.addArrangedSubview(glossBtn)
+        return cell
     }
 
     private func makeCursorButton(title: String, id: String, action: @escaping () -> Void) -> UIButton {
@@ -1409,8 +1582,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateUI() {
         guard preeditLabel != nil else { return }
-        // 候选变了，旧详情面板不再对应当前候选，收起（长按新候选再打开）。
+        // 候选变了，旧详情/展开面板不再对应当前候选，收起。
         hideGlossDetail()
+        hideExpandedPanel()
         preeditLabel.text = mode == .chinese ? preeditDisplay() : ""
         let cands = mode == .chinese ? engine.candidates : []
         let glosses = mode == .chinese ? engine.candidateGlosses : []
@@ -1445,6 +1619,8 @@ final class KeyboardViewController: UIInputViewController {
                 cell.layer.shadowOpacity = 0
             }
         }
+        // 展开钮只在候选超过候选栏 5 格时露出来。
+        expandButton?.isHidden = !(mode == .chinese && cands.count > 5)
         // 组句中让位给候选；没在组句显示空闲复习条/每日一词。
         if engine.isComposing || mode != .chinese {
             hideIdleStrip()

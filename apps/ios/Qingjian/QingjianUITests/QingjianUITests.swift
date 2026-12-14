@@ -1284,6 +1284,50 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(app.buttons["gloss_0"].label.contains("hello"))
     }
 
+    /// 候选展开：引擎给的候选远超候选栏 5 格，点 ∨ 展开全部
+    /// （中文+英文双行），选第 6 个（候选栏里够不着的）上屏，
+    /// 面板自动收起。
+    func testCandidateExpandShowsAllAndSelectsBeyondFive() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        typeKeys(app, "shi")
+        XCTAssertTrue(app.buttons["candidate_0"].waitForExistence(timeout: 5), "shi 没出候选")
+        let expand = app.buttons["candidateExpand"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 5), "候选超过 5 个应露展开钮")
+        XCTAssertTrue(expand.isHittable, "展开钮应可点")
+        expand.tap()
+        let sixth = app.buttons["expandedCandidate_5"]
+        XCTAssertTrue(sixth.waitForExistence(timeout: 5), "展开面板应有第 6 个候选")
+        let title = app.staticTexts["expandedTitle"]
+        XCTAssertTrue(title.exists && title.label.contains("全部候选"),
+                      "展开面板标题不对：\(title.label)")
+        let sixthWord = sixth.label
+        XCTAssertFalse(sixthWord.isEmpty, "第 6 个候选不应为空")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "candidate-expand-shi"
+        shot.lifetime = .keepAlways
+        add(shot)
+        sixth.tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["expandedCandidate_5"].exists, "选完面板应收起")
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value.contains(sixthWord),
+                      "第 6 个候选应上屏，场内容 \(value)，候选 \(sixthWord)")
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {
