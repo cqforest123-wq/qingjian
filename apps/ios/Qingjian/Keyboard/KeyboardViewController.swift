@@ -1,10 +1,10 @@
 import UIKit
 
 /// 青简键盘：拼音组句 + 候选译词（显示英文、点译词上屏英文），
-/// 中/英切换、123 数字页、符号页、Shift 大写。
+/// 中/英切换、123 数字页、符号页、剪贴板历史、Shift 大写。
 /// 中文模式点 Shift 切英文大写（搜狗式）；英文模式 Shift 单击下一字母大写、双击锁定。
 final class KeyboardViewController: UIInputViewController {
-    private enum Mode { case chinese, english, numbers, symbols }
+    private enum Mode { case chinese, english, numbers, symbols, clipboard }
     private enum Shift { case off, on, caps }
 
     private let engine = QingjianEngine.shared
@@ -15,6 +15,7 @@ final class KeyboardViewController: UIInputViewController {
     private var mode: Mode = .chinese
     private var symbolCategory: SymbolCatalog.Category = .frequent
     private var modeBeforeNumbers: Mode = .chinese
+    private var modeBeforeClipboard: Mode = .chinese
     private var shift: Shift = .off
     private var lastShiftTap: Date?
 
@@ -54,6 +55,7 @@ final class KeyboardViewController: UIInputViewController {
         // 不然切 App 回来拼音接着上次的、拼出重复词。
         engine.reset()
         engine.reportExtensionDiagnostics()
+        captureClipboardIfChanged()
         updateUI()
     }
 
@@ -112,6 +114,8 @@ final class KeyboardViewController: UIInputViewController {
             rootStack.addArrangedSubview(makeSymbolThirdRow(pageKey: "#+=", puncts: [".", ",", "?", "!", "'"]))
         case .symbols:
             rootStack.addArrangedSubview(makeSymbolPanel())
+        case .clipboard:
+            rootStack.addArrangedSubview(makeClipboardPanel())
         }
         rootStack.addArrangedSubview(makeBottomRow())
         updateUI()
@@ -525,6 +529,172 @@ final class KeyboardViewController: UIInputViewController {
         return panel
     }
 
+
+    // MARK: - 剪贴板历史
+
+    /// 读系统剪贴板收录：没开「允许完全访问」时扩展读不到，直接跳过
+    /// （面板里会明说）；changeCount 没变不重复读，免得每次弹键盘都碰剪贴板。
+    private func captureClipboardIfChanged() {
+        guard hasFullAccess, ClipboardHistory.isEnabled else { return }
+        let pasteboard = UIPasteboard.general
+        let defaults = ClipboardHistory.defaults
+        guard defaults.integer(forKey: ClipboardHistory.lastChangeCountKey)
+                != pasteboard.changeCount else { return }
+        defaults.set(pasteboard.changeCount, forKey: ClipboardHistory.lastChangeCountKey)
+        if let text = pasteboard.string {
+            ClipboardHistory.record(text)
+        }
+    }
+
+    private func openClipboard() {
+        captureClipboardIfChanged()
+        switchMode(.clipboard)
+    }
+
+    /// 剪贴板面板：条目列表（新的在前），点一条上屏并回原模式，
+    /// ✕ 删单条，标题行可清空。没开完全访问/没条目时明说原因，不装有。
+    private func makeClipboardPanel() -> UIView {
+        let panel = UIView()
+        let rowHeight = appearance.height.points
+        panel.heightAnchor.constraint(
+            equalToConstant: rowHeight * 3 + appearance.spacing.points * 2).isActive = true
+
+        let header = UIStackView()
+        header.axis = .horizontal
+        header.spacing = appearance.spacing.points
+        header.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(header)
+
+        let title = UILabel()
+        title.text = "剪贴板历史"
+        title.font = .systemFont(ofSize: 15, weight: .semibold)
+        title.textColor = palette.text
+        title.accessibilityIdentifier = "clipboardTitle"
+        header.addArrangedSubview(title)
+
+        let entries = ClipboardHistory.entries()
+        let count = UILabel()
+        count.text = "\(entries.count) 条"
+        count.font = .systemFont(ofSize: 13)
+        count.textColor = palette.secondaryText
+        count.accessibilityIdentifier = "clipboardCount"
+        header.addArrangedSubview(count)
+
+        let spacer = UIView()
+        header.addArrangedSubview(spacer)
+
+        let clear = makeKeyButton(title: "清空", id: "clipboardClear") { [weak self] in
+            ClipboardHistory.clear()
+            self?.rebuildRows()
+        }
+        clear.titleLabel?.font = .systemFont(ofSize: 14)
+        clear.backgroundColor = palette.functionKey
+        clear.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        clear.isEnabled = !entries.isEmpty
+        header.addArrangedSubview(clear)
+
+        let backspace = makeBackspaceButton()
+        backspace.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        header.addArrangedSubview(backspace)
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.showsVerticalScrollIndicator = false
+        scroll.accessibilityIdentifier = "clipboardScroll"
+        panel.addSubview(scroll)
+
+        let list = UIStackView()
+        list.axis = .vertical
+        list.spacing = appearance.spacing.points
+        list.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(list)
+
+        if !hasFullAccess {
+            list.addArrangedSubview(makeClipboardNote(
+                "还没开「允许完全访问」：键盘读不到系统剪贴板，新复制的内容不会收录。"
+                + "去设置 → 通用 → 键盘 → 键盘 → 青简打开后即可；下面已收录的仍可点选上屏。",
+                id: "clipboardNoAccessNote"))
+        } else if !ClipboardHistory.isEnabled {
+            list.addArrangedSubview(makeClipboardNote(
+                "收录已在主 App 关闭，新复制的内容不会进历史；下面已收录的仍可点选上屏。",
+                id: "clipboardDisabledNote"))
+        }
+        if entries.isEmpty {
+            list.addArrangedSubview(makeClipboardNote(
+                "暂无记录。复制一段文字，再打开这个面板就会收录（纯文本、单条不超过 2000 字）。",
+                id: "clipboardEmptyNote"))
+        }
+
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd HH:mm"
+        for (index, entry) in entries.enumerated() {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = appearance.spacing.points
+
+            let button = UIButton(type: .system)
+            let preview = entry.text
+                .replacingOccurrences(of: "\n", with: " ")
+            button.setTitle(
+                "\(preview)  ·  \(formatter.string(from: Date(timeIntervalSince1970: entry.copiedAt)))",
+                for: .normal)
+            button.titleLabel?.font = .systemFont(ofSize: 15)
+            button.titleLabel?.lineBreakMode = .byTruncatingTail
+            button.contentHorizontalAlignment = .leading
+            button.backgroundColor = palette.key
+            button.setTitleColor(palette.text, for: .normal)
+            button.layer.cornerRadius = 6
+            button.heightAnchor.constraint(equalToConstant: 40).isActive = true
+            button.accessibilityIdentifier = "clipboardEntry_\(index)"
+            button.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                self.textDocumentProxy.insertText(entry.text)
+                self.switchMode(self.modeBeforeClipboard)
+            }, for: .touchUpInside)
+            row.addArrangedSubview(button)
+
+            let delete = makeKeyButton(title: "✕", id: "clipboardDelete_\(index)") {
+                [weak self] in
+                ClipboardHistory.remove(entry.text)
+                self?.rebuildRows()
+            }
+            delete.titleLabel?.font = .systemFont(ofSize: 14)
+            delete.backgroundColor = palette.functionKey
+            delete.widthAnchor.constraint(equalToConstant: 40).isActive = true
+            row.addArrangedSubview(delete)
+
+            list.addArrangedSubview(row)
+        }
+
+        NSLayoutConstraint.activate([
+            header.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            header.topAnchor.constraint(equalTo: panel.topAnchor),
+            header.heightAnchor.constraint(equalToConstant: 36),
+            scroll.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            scroll.topAnchor.constraint(
+                equalTo: header.bottomAnchor, constant: appearance.spacing.points),
+            scroll.bottomAnchor.constraint(equalTo: panel.bottomAnchor),
+            list.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            list.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            list.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            list.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+        ])
+        return panel
+    }
+
+    private func makeClipboardNote(_ text: String, id: String) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        label.font = .systemFont(ofSize: 13)
+        label.textColor = palette.secondaryText
+        label.numberOfLines = 0
+        label.accessibilityIdentifier = id
+        return label
+    }
+
     private static func directKeyId(_ k: String) -> String {
         if k.count == 1, let ch = k.first, ch.isLetter || ch.isNumber {
             return "key_\(k)"
@@ -599,12 +769,21 @@ final class KeyboardViewController: UIInputViewController {
             modeBtn.backgroundColor = palette.functionKey
             modeBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
             row.addArrangedSubview(modeBtn)
+
+            let clip = makeKeyButton(title: "剪贴", id: "key_clipboard") { [weak self] in
+                self?.openClipboard()
+            }
+            clip.titleLabel?.font = .systemFont(ofSize: 16)
+            clip.backgroundColor = palette.functionKey
+            clip.widthAnchor.constraint(equalToConstant: 46).isActive = true
+            row.addArrangedSubview(clip)
         } else {
+            let backTarget = mode == .clipboard ? modeBeforeClipboard : modeBeforeNumbers
             let back = makeKeyButton(
-                title: modeBeforeNumbers == .chinese ? "拼音" : "ABC", id: "key_mode"
+                title: backTarget == .chinese ? "拼音" : "ABC", id: "key_mode"
             ) { [weak self] in
                 guard let self else { return }
-                self.switchMode(self.modeBeforeNumbers)
+                self.switchMode(backTarget)
             }
             back.titleLabel?.font = .systemFont(ofSize: 16)
             back.backgroundColor = palette.functionKey
@@ -645,6 +824,9 @@ final class KeyboardViewController: UIInputViewController {
     private func switchMode(_ newMode: Mode) {
         if newMode == .numbers || newMode == .symbols {
             if mode == .chinese || mode == .english { modeBeforeNumbers = mode }
+        }
+        if newMode == .clipboard, mode == .chinese || mode == .english {
+            modeBeforeClipboard = mode
         }
         if mode == .chinese && newMode != .chinese {
             commitCompositionIfNeeded()

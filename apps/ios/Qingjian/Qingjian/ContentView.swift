@@ -18,6 +18,9 @@ struct ContentView: View {
     @State private var shuangpinCode = QingjianEngine.shuangpinCodePref
     @State private var traditionalCode = QingjianEngine.traditionalCodePref
     @State private var symbolMessage = ""
+    @State private var clipboardEnabled = ClipboardHistory.isEnabled
+    @State private var clipboardCount = ClipboardHistory.count()
+    @State private var clipboardMessage = ""
     @State private var learningLanguage = QingjianEngine.learningLanguagePref
     @State private var personal: [(word: String, english: String)] = []
     @State private var newWord = ""
@@ -247,6 +250,32 @@ struct ContentView: View {
                     Text("手写与笔画暂不提供：引擎没有手写识别模型与笔画数据，硬凑入口只会误认；生僻字可先用拼音或拆字，符号走上面的分类页。")
                         .font(.footnote)
                 }
+                Section("剪贴板历史") {
+                    Toggle("收录复制的文字", isOn: $clipboardEnabled)
+                        .accessibilityIdentifier("clipboardToggle")
+                        .onChange(of: clipboardEnabled) { _, enabled in
+                            ClipboardHistory.isEnabled = enabled
+                            clipboardMessage = enabled
+                                ? "已开收录，键盘打开剪贴板面板时收录新复制的文字。"
+                                : "已关收录，新复制的文字不再进历史；已收录的保留，清空在下面。"
+                        }
+                    Text("键盘底部点「剪贴」打开面板，点一条上屏。收录要先开「允许完全访问」（设置 → 通用 → 键盘 → 键盘 → 青简）：没开时键盘读不到系统剪贴板、新复制的不会收录，面板里已有的仍可上屏。只收纯文本、单条不超过 2000 字、最多留 50 条，只存本机不联网。验证码、密码复制过也会被收录，介意就关掉收录或用完清空。")
+                        .font(.footnote)
+                    Text("已收录 \(clipboardCount) 条")
+                        .font(.footnote)
+                        .accessibilityIdentifier("clipboardCountText")
+                    Button("清空剪贴板历史") {
+                        ClipboardHistory.clear()
+                        clipboardCount = ClipboardHistory.count()
+                        clipboardMessage = "已清空，面板里不再有旧条目。"
+                    }
+                    .accessibilityIdentifier("clipboardClearButton")
+                    if !clipboardMessage.isEmpty {
+                        Text(clipboardMessage)
+                            .font(.footnote)
+                            .accessibilityIdentifier("clipboardMessage")
+                    }
+                }
                 Section("个人词库") {
                     Text("自己加的中文→英文，候选译词优先显示你的。加完切回键盘即生效。")
                         .font(.footnote)
@@ -352,7 +381,7 @@ struct ContentView: View {
                         .font(.footnote)
                 }
                 Section("启用键盘") {
-                    Text("设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 青简；再回到这里点输入框，点地球仪键可切换回其他键盘。")
+                    Text("设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 青简；再回到这里点输入框，点地球仪键可切换回其他键盘。剪贴板历史还要在同一页打开「允许完全访问」，不开也能正常打字。")
                         .font(.footnote)
                 }
             }
@@ -377,7 +406,14 @@ struct ContentView: View {
                     Self.didSeedReview = true
                     QingjianEngine.shared.wordbookSeedReviewDemo()
                 }
+                // UI 测试种子：从 App 进程内写系统剪贴板，验键盘扩展收录
+                // （测试进程写 UIPasteboard 同步不进模拟器，Release 不带）
+                if ProcessInfo.processInfo.environment["QINGJIAN_SEED_CLIPBOARD"] == "1" {
+                    UIPasteboard.general.string = "剪贴板测试文本abc"
+                }
                 #endif
+                clipboardEnabled = ClipboardHistory.isEnabled
+                clipboardCount = ClipboardHistory.count()
                 refreshPersonal()
                 refreshWordbook()
                 diagInfo = QingjianEngine.shared.diagnosticsText()

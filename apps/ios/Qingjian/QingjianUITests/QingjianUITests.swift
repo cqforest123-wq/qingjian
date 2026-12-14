@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// P1 验收：模拟器上弹键盘 → 敲 nihao → 出候选 → 点选上屏 → 地球仪切走。
@@ -657,7 +658,7 @@ final class QingjianUITests: XCTestCase {
         let search = app.textFields["wordbookSearchField"]
         // 键盘还占着下半屏，快速 swipeUp 在高负载下滚不动列表；
         // 改从上半屏慢速拖拽，避开键盘区。
-        for _ in 0..<16 where !search.exists {
+        for _ in 0..<32 where !search.exists {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
             start.press(forDuration: 0.05, thenDragTo: end)
@@ -847,6 +848,120 @@ final class QingjianUITests: XCTestCase {
         shot.name = "symbol-categories"
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+
+    /// 剪贴板历史：主 App 开关节存在；开完全访问后复制的文字被键盘收录，
+    /// 面板点选上屏，删单条后不再出现。没开完全访问时面板应明说（本测试开）。
+    func testClipboardHistoryPanelInsertAndDelete() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_CLIPBOARD"] = "1"
+        app.launch()
+
+        // 主 App「剪贴板历史」节：开关与清空入口存在，收录保持打开
+        let toggle = app.switches["clipboardToggle"]
+        XCTAssertTrue(scrollUntilHittable(toggle, in: app), "剪贴板收录开关应存在")
+        if (toggle.value as? String) != "1" {
+            tapSwitch(toggle)
+        }
+        XCTAssertTrue(app.buttons["clipboardClearButton"].exists, "清空入口应存在")
+
+        // 启用键盘 + 允许完全访问（读剪贴板的前提）
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        let fullAccessProgress = enableFullAccessInSettings()
+        XCTAssertTrue(fullAccessProgress.contains("完全访问 OK"),
+                      "开完全访问失败：" + fullAccessProgress)
+
+        // 复制一段文字，再调出青简键盘打开剪贴板面板
+        // 完全访问是扩展进程启动时定的，重启主 App 让键盘扩展重新拉起
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_CLIPBOARD"] = "1"
+        app.launch()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(scrollUntilHittable(field, in: app), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        let clipKey = app.buttons["key_clipboard"]
+        XCTAssertTrue(clipKey.waitForExistence(timeout: 5), "底部应有剪贴键")
+        clipKey.tap()
+        XCTAssertTrue(app.staticTexts["clipboardTitle"].waitForExistence(timeout: 5),
+                      "剪贴板面板没打开")
+        let entry = app.buttons["clipboardEntry_0"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5),
+                      "复制的文字应被收录为第一条")
+        XCTAssertTrue(entry.label.contains("剪贴板测试文本abc"),
+                      "第一条应是刚复制的文字，实际 \(entry.label)")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "clipboard-panel"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        // 点选上屏并回到拼音模式
+        entry.tap()
+        XCTAssertTrue(app.buttons["key_n"].waitForExistence(timeout: 5),
+                      "上屏后应回到拼音键盘")
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value.contains("剪贴板测试文本abc"),
+                      "点选应上屏全文，实际 \(value)")
+
+        // 重开面板删掉这一条，条目消失（剪贴板没再变，不应被重新收录）
+        clipKey.tap()
+        XCTAssertTrue(app.buttons["clipboardDelete_0"].waitForExistence(timeout: 5))
+        app.buttons["clipboardDelete_0"].tap()
+        XCTAssertFalse(app.buttons["clipboardEntry_0"].exists
+                       && app.buttons["clipboardEntry_0"].label.contains("剪贴板测试文本abc"),
+                       "删掉的条目不应还在面板里")
+    }
+
+    /// 设置 → 通用 → 键盘 → 键盘 → 青简 → 允许完全访问。返回走到了哪一步。
+    private func enableFullAccessInSettings() -> String {
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.launch()
+        var progress = ""
+        for name in ["通用", "键盘", "键盘", "青简"] {
+            if tapCell(settings, name) {
+                progress += name + " OK;"
+                sleep(1)
+            } else {
+                progress += name + " FAIL;"
+                settings.terminate()
+                return progress
+            }
+        }
+        // 完全访问开关：标签可能是中文或英文
+        for label in ["允许完全访问", "Allow Full Access"] {
+            let toggle = settings.switches[label]
+            if toggle.waitForExistence(timeout: 3) {
+                for _ in 0..<3 where (toggle.value as? String) != "1" {
+                    tapSwitch(toggle)
+                    sleep(1)
+                    // 系统可能弹确认框
+                    for confirm in ["允许", "Allow"] {
+                        let button = settings.buttons[confirm]
+                        if button.waitForExistence(timeout: 2) {
+                            button.tap()
+                            sleep(1)
+                            break
+                        }
+                    }
+                }
+                progress += (toggle.value as? String) == "1"
+                    ? "完全访问 OK;" : "完全访问 FAIL(开关值 \(toggle.value ?? "nil"));"
+                settings.terminate()
+                return progress
+            }
+        }
+        progress += "完全访问 FAIL;"
+        settings.terminate()
+        return progress
     }
 
     private func switchToQingjian(app: XCUIApplication) {
