@@ -40,6 +40,9 @@ uint32_t qj_fuzzy_mask(void *state);
 // 0 全拼，1 小鹤，2 自然码，3 智能ABC，4 小浪，5 首道，6 拼音加加；未知回落全拼。
 void qj_set_shuangpin(void *state, uint32_t code);
 uint32_t qj_shuangpin_code(void *state);
+// 0 简体，1 繁体台湾，2 繁体香港，3 通用繁体；未知回落简体。
+void qj_set_traditional(void *state, uint32_t code);
+uint32_t qj_traditional_code(void *state);
 size_t qj_candidate_gloss(void *state, size_t index, char *buf, size_t buf_len);
 uint8_t qj_select_gloss(void *state, size_t index);
 size_t qj_candidate_gloss_detail(void *state, size_t index, char *buf, size_t buf_len);

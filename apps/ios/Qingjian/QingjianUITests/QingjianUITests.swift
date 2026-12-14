@@ -227,6 +227,30 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(relaunched.label.contains(original), "测试结束恢复原方案")
     }
 
+    func testTraditionalSettingPersistsAfterRelaunch() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+
+        let picker = app.buttons["traditionalPicker"]
+        XCTAssertTrue(scrollUntilHittable(picker, in: app), "输出字形应滚动到屏内")
+        let titles = ["简体", "繁体（台湾）", "繁体（香港）", "繁体（通用）"]
+        let original = titles.first { picker.label.contains($0) } ?? "简体"
+        choosePickerOption("繁体（台湾）", from: picker, in: app)
+        XCTAssertTrue(scrollUntilHittable(picker, in: app))
+        XCTAssertTrue(picker.label.contains("繁体（台湾）"), "应选中繁体（台湾）：\(picker.label)")
+
+        app.terminate()
+        app.launch()
+        let relaunched = app.buttons["traditionalPicker"]
+        XCTAssertTrue(scrollUntilHittable(relaunched, in: app), "重启后输出字形应滚动到屏内")
+        XCTAssertTrue(relaunched.label.contains("繁体（台湾）"),
+                      "重启后应保留繁体（台湾）：\(relaunched.label)")
+        choosePickerOption(original, from: relaunched, in: app)
+        XCTAssertTrue(scrollUntilHittable(relaunched, in: app))
+        XCTAssertTrue(relaunched.label.contains(original), "测试结束恢复原字形")
+    }
+
     private func choosePickerOption(_ title: String, from picker: XCUIElement,
                                     in app: XCUIApplication) {
         XCTAssertTrue(picker.exists && picker.isHittable, "Picker 必须在屏内：\(picker.identifier)")
@@ -293,7 +317,8 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(learnInfoButton, in: app), "学习目录入口应存在且可点击")
         learnInfoButton.tap()
         let info = app.staticTexts["learnInfoResult"]
-        XCTAssertTrue(info.waitForExistence(timeout: 10), "learnInfoResult 没出现")
+        // 按钮常停在屏底，结果行在屏外、懒加载列表还没实例化，先滚出来再断言
+        XCTAssertTrue(scrollUntilVisible(info, in: app), "learnInfoResult 没出现")
         let label = info.label
         XCTAssertTrue(label.contains("学习目录："), "应显示学习目录：\(label)")
         XCTAssertTrue(label.contains("learning"), "学习目录应以 learning 结尾：\(label)")

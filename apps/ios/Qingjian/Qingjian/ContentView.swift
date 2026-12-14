@@ -16,6 +16,7 @@ struct ContentView: View {
     @State private var glossEnabled = QingjianEngine.glossEnabledPref
     @State private var fuzzyMask = QingjianEngine.fuzzyMaskPref
     @State private var shuangpinCode = QingjianEngine.shuangpinCodePref
+    @State private var traditionalCode = QingjianEngine.traditionalCodePref
     @State private var learningLanguage = QingjianEngine.learningLanguagePref
     @State private var personal: [(word: String, english: String)] = []
     @State private var newWord = ""
@@ -213,6 +214,20 @@ struct ContentView: View {
                         QingjianEngine.shared.applyShuangpinPref()
                     }
                     Text("两键一个音节：如「开发」小鹤打 kdfa、自然码打 klfa，拼音行显示解码后的全拼。微软、搜狗、紫光三套的 ing 在分号键上，26 键键盘打不出，这里不提供。")
+                        .font(.footnote)
+                }
+                Section("简繁输出") {
+                    Picker("输出字形", selection: $traditionalCode) {
+                        ForEach(QingjianEngine.traditionalOptions, id: \.code) { option in
+                            Text(option.title).tag(option.code)
+                        }
+                    }
+                    .accessibilityIdentifier("traditionalPicker")
+                    .onChange(of: traditionalCode) { _, code in
+                        QingjianEngine.traditionalCodePref = code
+                        QingjianEngine.shared.applyTraditionalPref()
+                    }
+                    Text("候选与上屏换成所选字形，如「开发」出「開發」、「这里」台湾出「這裡」、香港出「這裏」。只换字形不换用语；词库与学习仍是简体，改回简体后已学到的照样管用。")
                         .font(.footnote)
                 }
                 Section("个人词库") {

@@ -48,6 +48,11 @@ UserDefaults，键名为 `keyboardTheme`、`keyboardHeight`、`keyboardSpacing`�
 重查）。微软、搜狗、紫光三套的 ing 在 `;` 键上，iOS 26 键键盘组句中打不出分号，
 不在 iOS 提供；引擎九套齐全，桌面端可用。
 
+0.3.14 新增简繁输出：简体、繁体（台湾）、繁体（香港）、繁体（通用）四档
+（编号存 App Group 共享 defaults 的 `traditionalVariant`，键盘每次出现时同步，
+改后即时重查）。转换只发生在候选出 Core 时（引擎 OpenCC s2tw / s2hk / s2t），
+只换字形不换用语；词库与学习数据仍是简体，改回简体后已学到的照样管用。
+
 ## 目录
 
 - `Qingjian/` — Xcode 工程（`xcodegen generate` 生成，不要手改 `.xcodeproj`）

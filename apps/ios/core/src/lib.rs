@@ -31,6 +31,10 @@
 //! 2 自然码，3 智能 ABC，4 小浪，5 首道，6 拼音加加；未知编号回落全拼）。
 //! 微软 / 搜狗 / 紫光三套的 ing 在 `;` 键上，iOS 26 键键盘组句中打不出
 //! 分号，故不在 iOS 提供；引擎本身九套齐全，桌面端可用。
+//!
+//! 简繁输出（0.3.14）：`qj_set_traditional` 按编号选字形（0 简体，
+//! 1 繁体台湾，2 繁体香港，3 通用繁体；未知编号回落简体）。转换只发生在
+//! 候选出 Core 时，词库与学习数据仍是简体（见 core 的 `traditional`）。
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -40,7 +44,10 @@ use std::ptr;
 use std::collections::HashSet;
 
 use bamboo_slip::FontLibrary;
-use qingjian_core::{Candidate, Engine, FuzzyRules, Language, Sense, ShuangpinScheme, Translation};
+use qingjian_core::{
+    Candidate, Engine, FuzzyRules, Language, Sense, ShuangpinScheme, TraditionalVariant,
+    Translation,
+};
 use qingjian_dictionary::{Dictionary, WordList};
 use qingjian_learning::{FrequencyLearner, VocabularyBook};
 use qingjian_lm::BigramModel;
@@ -96,6 +103,8 @@ pub struct State {
     fuzzy_mask: u32,
     /// 双拼方案编号（见 `qj_set_shuangpin`），0 为全拼，缺省全拼。
     shuangpin_code: u32,
+    /// 简繁输出编号（见 `qj_set_traditional`），0 为简体，缺省简体。
+    traditional_code: u32,
     /// 随包译词表路径（重读个人词库时重建分层译者用）。
     glossary_path: Option<String>,
     /// 个人词库文件路径（App Group 共享目录里的 `user-glossary-en.tsv`）。
@@ -210,6 +219,7 @@ fn create(dict_path: &str, lm_path: Option<&str>, learn_dir: Option<&str>) -> *m
         gloss_enabled: true,
         fuzzy_mask: 0,
         shuangpin_code: 0,
+        traditional_code: 0,
         glossary_path: None,
         personal_path: None,
         personal_words: HashSet::new(),
@@ -693,6 +703,37 @@ pub extern "C" fn qj_set_shuangpin(state: *mut State, code: u32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn qj_shuangpin_code(state: *mut State) -> u32 {
     state_mut(&state).map_or(0, |state| state.shuangpin_code)
+}
+
+/// 简繁输出编号到引擎变体的映射，与桌面端设置顺序一致
+/// （`TraditionalVariant::ALL`）；未知编号回落简体。
+fn traditional_variant(code: u32) -> TraditionalVariant {
+    match code {
+        1 => TraditionalVariant::Taiwan,
+        2 => TraditionalVariant::Hongkong,
+        3 => TraditionalVariant::Standard,
+        _ => TraditionalVariant::Off,
+    }
+}
+
+/// 设置简繁输出：0 简体（关），1 繁体台湾，2 繁体香港，3 通用繁体；
+/// 未知编号回落简体。候选与上屏文本换成繁体，词库与学习数据仍是简体，
+/// 改回简体后已学到的照样管用。改动后立即重查当前输入。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_set_traditional(state: *mut State, code: u32) {
+    let Some(state) = state_mut(&state) else {
+        return;
+    };
+    let variant = traditional_variant(code);
+    state.engine.set_traditional(variant);
+    state.traditional_code = if variant == TraditionalVariant::Off { 0 } else { code };
+    state.refresh();
+}
+
+/// 回读当前简繁输出编号（0 简体）；空指针返回 0。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_traditional_code(state: *mut State) -> u32 {
+    state_mut(&state).map_or(0, |state| state.traditional_code)
 }
 
 /// 第 `index` 个候选的英文译词（首条释义的译文，如 `hello`，不带词性——

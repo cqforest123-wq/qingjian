@@ -195,6 +195,21 @@ final class QingjianEngine {
         (6, "拼音加加"),
     ]
 
+    /// 简繁输出编号，缺省 0（简体）。编号与 Rust `qj_set_traditional` 一致，
+    /// 顺序与桌面端设置相同；只换字形不换用语，学习数据仍是简体。
+    static var traditionalCodePref: UInt32 {
+        get { UInt32(truncatingIfNeeded: glossDefaults.integer(forKey: "traditionalVariant")) }
+        set { glossDefaults.set(Int(newValue), forKey: "traditionalVariant") }
+    }
+
+    /// 简繁输出选项：编号与面向用户的名字。
+    static let traditionalOptions: [(code: UInt32, title: String)] = [
+        (0, "简体"),
+        (1, "繁体（台湾）"),
+        (2, "繁体（香港）"),
+        (3, "繁体（通用）"),
+    ]
+
     /// 模糊音设置项：键名、面向用户的说明与对应位。
     static let fuzzyRules: [(key: String, title: String, bit: UInt32)] = [
         ("z_zh", "z = zh（资 / 知）", 1 << 0),
@@ -237,6 +252,7 @@ final class QingjianEngine {
         applyGlossPref()
         applyFuzzyPref()
         applyShuangpinPref()
+        applyTraditionalPref()
     }
 
     /// 把译词开关偏好同步进引擎（键盘每次出现时调，主 App 改完即时生效）。
@@ -255,6 +271,12 @@ final class QingjianEngine {
     func applyShuangpinPref() {
         guard let state else { return }
         qj_set_shuangpin(state, Self.shuangpinCodePref)
+    }
+
+    /// 把简繁输出同步进引擎，改偏好后即时重查当前候选。
+    func applyTraditionalPref() {
+        guard let state else { return }
+        qj_set_traditional(state, Self.traditionalCodePref)
     }
 
     /// 重读个人词库文件（主 App 增删后，键盘每次出现时调）。

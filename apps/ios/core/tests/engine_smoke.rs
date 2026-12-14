@@ -104,6 +104,46 @@ fn shuangpin_schemes_decode_and_unknown_falls_back_to_full_pinyin() {
 }
 
 #[test]
+fn traditional_variants_convert_candidates_and_commit() {
+    let st = open();
+    assert_eq!(qj_traditional_code(st), 0, "缺省应为简体");
+    let candidates = || {
+        (0..qj_candidate_count(st))
+            .map(|index| read_string(|buf, len| qj_candidate(st, index, buf, len)))
+            .collect::<Vec<_>>()
+    };
+
+    // 简体：kaifa 首选「开发」
+    push_str(st, "kaifa");
+    assert_eq!(read_string(|b, n| qj_candidate(st, 0, b, n)), "开发");
+
+    // 台湾：同一输入即时重查，候选换繁体；选它上屏也是繁体
+    qj_set_traditional(st, 1);
+    assert_eq!(qj_traditional_code(st), 1);
+    assert_eq!(read_string(|b, n| qj_candidate(st, 0, b, n)), "開發");
+    assert_eq!(qj_select(st, 0), 1);
+    assert_eq!(read_string(|b, n| qj_last_commit(st, b, n)), "開發");
+
+    // 台湾与香港字形取舍不同：这里 → 這裡（台）/ 這裏（港）
+    push_str(st, "zheli");
+    let taiwan = candidates();
+    assert!(taiwan.iter().any(|word| word == "這裡"), "台湾应出這裡：{taiwan:?}");
+    qj_set_traditional(st, 2);
+    assert_eq!(qj_traditional_code(st), 2);
+    let hongkong = candidates();
+    assert!(hongkong.iter().any(|word| word == "這裏"), "香港应出這裏：{hongkong:?}");
+
+    // 通用繁体同样转换；未知编号回落简体，候选变回简体
+    qj_set_traditional(st, 3);
+    assert_eq!(qj_traditional_code(st), 3);
+    assert!(candidates().iter().any(|word| word == "這裡" || word == "這裏"));
+    qj_set_traditional(st, 99);
+    assert_eq!(qj_traditional_code(st), 0, "未知编号应回落简体");
+    assert!(candidates().iter().any(|word| word == "这里"));
+    qj_destroy(st);
+}
+
+#[test]
 fn backspace_space_enter() {
     let st = open();
     push_str(st, "ni");
