@@ -21,6 +21,9 @@ struct ContentView: View {
     @State private var clipboardEnabled = ClipboardHistory.isEnabled
     @State private var clipboardCount = ClipboardHistory.count()
     @State private var clipboardMessage = ""
+    @State private var phrases: [String] = []
+    @State private var newPhrase = ""
+    @State private var phraseMessage = ""
     @State private var learningLanguage = QingjianEngine.learningLanguagePref
     @State private var personal: [(word: String, english: String)] = []
     @State private var newWord = ""
@@ -276,6 +279,36 @@ struct ContentView: View {
                             .accessibilityIdentifier("clipboardMessage")
                     }
                 }
+                Section("常用短语") {
+                    Text("整句原文（如地址、问候、固定回复），键盘底部点「短语」、点一条整句上屏，不用开完全访问。和个人词库不同：个人词库是中文词→英文译文、打拼音时进候选；短语不参与拼音候选。最多 100 条、单条不超过 500 字，只存本机。左滑一条可删除，键盘面板里点 ✕ 也能删。")
+                        .font(.footnote)
+                    HStack {
+                        TextField("短语整句", text: $newPhrase)
+                            .accessibilityIdentifier("phraseField")
+                            .autocorrectionDisabled()
+                        Button("添加") { addPhrase() }
+                            .accessibilityIdentifier("phraseAddButton")
+                    }
+                    if !phraseMessage.isEmpty {
+                        Text(phraseMessage)
+                            .font(.footnote)
+                            .accessibilityIdentifier("phraseMessage")
+                    }
+                    Text("共 \(phrases.count) 条")
+                        .font(.footnote)
+                        .accessibilityIdentifier("phraseCountText")
+                    ForEach(phrases, id: \.self) { phrase in
+                        Text(phrase)
+                            .accessibilityIdentifier("phraseListEntry_\(phrase)")
+                    }
+                    .onDelete { offsets in
+                        for i in offsets {
+                            PhraseLibrary.remove(phrases[i])
+                        }
+                        phrases = PhraseLibrary.phrases()
+                        phraseMessage = "已删除，键盘面板里同步消失。"
+                    }
+                }
                 Section("个人词库") {
                     Text("自己加的中文→英文，候选译词优先显示你的。加完切回键盘即生效。")
                         .font(.footnote)
@@ -414,6 +447,7 @@ struct ContentView: View {
                 #endif
                 clipboardEnabled = ClipboardHistory.isEnabled
                 clipboardCount = ClipboardHistory.count()
+                phrases = PhraseLibrary.phrases()
                 refreshPersonal()
                 refreshWordbook()
                 diagInfo = QingjianEngine.shared.diagnosticsText()
@@ -430,6 +464,16 @@ struct ContentView: View {
         keyboardAppearanceMessage = KeyboardAppearance.save(settings)
             ? "已保存，键盘下次出现时生效。"
             : "保存失败：App Group 共享容器不可用，键盘将使用默认外观。"
+    }
+
+    private func addPhrase() {
+        if let reason = PhraseLibrary.add(newPhrase) {
+            phraseMessage = reason
+        } else {
+            phraseMessage = "已添加：\(newPhrase.trimmingCharacters(in: .whitespacesAndNewlines))"
+            newPhrase = ""
+            phrases = PhraseLibrary.phrases()
+        }
     }
 
     private func refreshPersonal() {

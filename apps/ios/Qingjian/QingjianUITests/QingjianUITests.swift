@@ -921,6 +921,86 @@ final class QingjianUITests: XCTestCase {
                        "删掉的条目不应还在面板里")
     }
 
+    /// 常用短语：主 App 添加整句（重复添加被拒并明说），键盘「短语」面板
+    /// 点选整句上屏，面板 ✕ 删除后不再出现。不用完全访问。
+    func testPhraseLibraryAddInsertAndDelete() throws {
+        let phrase = "常用短语测试句，整句上屏。"
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+
+        // 主 App「常用短语」节添加一条
+        let field = app.textFields["phraseField"]
+        XCTAssertTrue(scrollUntilHittable(field, in: app, maxSwipes: 24),
+                      "常用短语输入框应存在")
+        field.tap()
+        field.typeText(phrase)
+        app.buttons["phraseAddButton"].tap()
+        let message = app.staticTexts["phraseMessage"]
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "添加后应有结果提示")
+        XCTAssertTrue(message.label.contains("已添加")
+                      || message.label.contains("已有相同短语"),
+                      "应添加成功或明说重复，实际 \(message.label)")
+
+        // 重复添加同一句：被拒并明说，不产生第二条
+        if message.label.contains("已添加") {
+            field.tap()
+            field.typeText(phrase)
+            app.buttons["phraseAddButton"].tap()
+            XCTAssertTrue(message.label.contains("已有相同短语"),
+                          "重复添加应被拒，实际 \(message.label)")
+        }
+
+        // 启用键盘，调试框调出青简键盘打开短语面板
+        // 重启主 App：表单回到顶部（短语节在深处，滚回去不可靠），
+        // 键盘扩展也重新拉起读最新短语
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.terminate()
+        app.launch()
+        let debug = app.textFields["debugField"]
+        XCTAssertTrue(scrollUntilHittable(debug, in: app, maxSwipes: 24),
+                      "调试输入框没找到")
+        debug.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        let phraseKey = app.buttons["key_phrases"]
+        XCTAssertTrue(phraseKey.waitForExistence(timeout: 5), "底部应有短语键")
+        phraseKey.tap()
+        XCTAssertTrue(app.staticTexts["phraseTitle"].waitForExistence(timeout: 5),
+                      "短语面板没打开")
+        let entry = app.buttons.matching(
+            NSPredicate(format: "label == %@", phrase)).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5),
+                      "主 App 加的短语应出现在面板里")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "phrase-panel"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        // 点选整句上屏并回到拼音模式
+        entry.tap()
+        XCTAssertTrue(app.buttons["key_n"].waitForExistence(timeout: 5),
+                      "上屏后应回到拼音键盘")
+        let value = debug.value as? String ?? ""
+        XCTAssertTrue(value.contains(phrase),
+                      "点选应整句上屏，实际 \(value)")
+
+        // 重开面板删掉这一条，条目消失
+        phraseKey.tap()
+        let delete = app.buttons["删除短语：\(phrase)"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "应有该条的删除键")
+        delete.tap()
+        XCTAssertFalse(app.buttons.matching(
+            NSPredicate(format: "label == %@", phrase)).firstMatch.exists,
+            "删掉的短语不应还在面板里")
+    }
+
     /// 设置 → 通用 → 键盘 → 键盘 → 青简 → 允许完全访问。返回走到了哪一步。
     private func enableFullAccessInSettings() -> String {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")

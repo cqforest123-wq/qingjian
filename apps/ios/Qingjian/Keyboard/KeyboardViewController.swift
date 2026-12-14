@@ -1,10 +1,10 @@
 import UIKit
 
 /// 青简键盘：拼音组句 + 候选译词（显示英文、点译词上屏英文），
-/// 中/英切换、123 数字页、符号页、剪贴板历史、Shift 大写。
+/// 中/英切换、123 数字页、符号页、剪贴板历史、常用短语、Shift 大写。
 /// 中文模式点 Shift 切英文大写（搜狗式）；英文模式 Shift 单击下一字母大写、双击锁定。
 final class KeyboardViewController: UIInputViewController {
-    private enum Mode { case chinese, english, numbers, symbols, clipboard }
+    private enum Mode { case chinese, english, numbers, symbols, clipboard, phrases }
     private enum Shift { case off, on, caps }
 
     private let engine = QingjianEngine.shared
@@ -16,6 +16,7 @@ final class KeyboardViewController: UIInputViewController {
     private var symbolCategory: SymbolCatalog.Category = .frequent
     private var modeBeforeNumbers: Mode = .chinese
     private var modeBeforeClipboard: Mode = .chinese
+    private var modeBeforePhrases: Mode = .chinese
     private var shift: Shift = .off
     private var lastShiftTap: Date?
 
@@ -116,6 +117,8 @@ final class KeyboardViewController: UIInputViewController {
             rootStack.addArrangedSubview(makeSymbolPanel())
         case .clipboard:
             rootStack.addArrangedSubview(makeClipboardPanel())
+        case .phrases:
+            rootStack.addArrangedSubview(makePhrasePanel())
         }
         rootStack.addArrangedSubview(makeBottomRow())
         updateUI()
@@ -695,6 +698,119 @@ final class KeyboardViewController: UIInputViewController {
         return label
     }
 
+    // MARK: - 常用短语
+
+    /// 常用短语面板：整句列表（主 App 里加的顺序），点一条整句上屏并回原模式，
+    /// ✕ 删单条。与个人词库不同：这里是原文整句、不进拼音候选，
+    /// 也不用完全访问（不读剪贴板）。没加过时明说去哪加，不装有。
+    private func makePhrasePanel() -> UIView {
+        let panel = UIView()
+        let rowHeight = appearance.height.points
+        panel.heightAnchor.constraint(
+            equalToConstant: rowHeight * 3 + appearance.spacing.points * 2).isActive = true
+
+        let header = UIStackView()
+        header.axis = .horizontal
+        header.spacing = appearance.spacing.points
+        header.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(header)
+
+        let title = UILabel()
+        title.text = "常用短语"
+        title.font = .systemFont(ofSize: 15, weight: .semibold)
+        title.textColor = palette.text
+        title.accessibilityIdentifier = "phraseTitle"
+        header.addArrangedSubview(title)
+
+        let phrases = PhraseLibrary.phrases()
+        let count = UILabel()
+        count.text = "\(phrases.count) 条"
+        count.font = .systemFont(ofSize: 13)
+        count.textColor = palette.secondaryText
+        count.accessibilityIdentifier = "phraseCount"
+        header.addArrangedSubview(count)
+
+        header.addArrangedSubview(UIView())
+
+        let backspace = makeBackspaceButton()
+        backspace.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        header.addArrangedSubview(backspace)
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.showsVerticalScrollIndicator = false
+        scroll.accessibilityIdentifier = "phraseScroll"
+        panel.addSubview(scroll)
+
+        let list = UIStackView()
+        list.axis = .vertical
+        list.spacing = appearance.spacing.points
+        list.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(list)
+
+        if phrases.isEmpty {
+            list.addArrangedSubview(makeClipboardNote(
+                "还没有短语。去主 App「常用短语」一节添加整句（如地址、固定回复），"
+                + "回来点「短语」就能整句上屏；不用开完全访问。",
+                id: "phraseEmptyNote"))
+        }
+
+        for (index, phrase) in phrases.enumerated() {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = appearance.spacing.points
+
+            let button = UIButton(type: .system)
+            button.setTitle(
+                phrase.replacingOccurrences(of: "\n", with: " "), for: .normal)
+            button.titleLabel?.font = .systemFont(ofSize: 15)
+            button.titleLabel?.lineBreakMode = .byTruncatingTail
+            button.contentHorizontalAlignment = .leading
+            button.backgroundColor = palette.key
+            button.setTitleColor(palette.text, for: .normal)
+            button.layer.cornerRadius = 6
+            button.heightAnchor.constraint(equalToConstant: 40).isActive = true
+            button.accessibilityIdentifier = "phraseEntry_\(index)"
+            button.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                self.textDocumentProxy.insertText(phrase)
+                self.switchMode(self.modeBeforePhrases)
+            }, for: .touchUpInside)
+            row.addArrangedSubview(button)
+
+            let delete = makeKeyButton(title: "✕", id: "phraseDelete_\(index)") {
+                [weak self] in
+                PhraseLibrary.remove(phrase)
+                self?.rebuildRows()
+            }
+            delete.titleLabel?.font = .systemFont(ofSize: 14)
+            delete.backgroundColor = palette.functionKey
+            delete.widthAnchor.constraint(equalToConstant: 40).isActive = true
+            delete.accessibilityLabel = "删除短语：\(phrase)"
+            row.addArrangedSubview(delete)
+
+            list.addArrangedSubview(row)
+        }
+
+        NSLayoutConstraint.activate([
+            header.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            header.topAnchor.constraint(equalTo: panel.topAnchor),
+            header.heightAnchor.constraint(equalToConstant: 36),
+            scroll.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            scroll.topAnchor.constraint(
+                equalTo: header.bottomAnchor, constant: appearance.spacing.points),
+            scroll.bottomAnchor.constraint(equalTo: panel.bottomAnchor),
+            list.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            list.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            list.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            list.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+        ])
+        return panel
+    }
+
     private static func directKeyId(_ k: String) -> String {
         if k.count == 1, let ch = k.first, ch.isLetter || ch.isNumber {
             return "key_\(k)"
@@ -749,7 +865,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.advanceToNextInputMode()
         }
         globe.backgroundColor = palette.functionKey
-        globe.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        globe.widthAnchor.constraint(equalToConstant: 42).isActive = true
         row.addArrangedSubview(globe)
 
         if mode == .chinese || mode == .english {
@@ -758,7 +874,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             num.titleLabel?.font = .systemFont(ofSize: 16)
             num.backgroundColor = palette.functionKey
-            num.widthAnchor.constraint(equalToConstant: 46).isActive = true
+            num.widthAnchor.constraint(equalToConstant: 44).isActive = true
             row.addArrangedSubview(num)
 
             let modeBtn = makeKeyButton(title: mode == .chinese ? "英" : "中", id: "key_mode") { [weak self] in
@@ -767,7 +883,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             modeBtn.titleLabel?.font = .systemFont(ofSize: 16)
             modeBtn.backgroundColor = palette.functionKey
-            modeBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
+            modeBtn.widthAnchor.constraint(equalToConstant: 44).isActive = true
             row.addArrangedSubview(modeBtn)
 
             let clip = makeKeyButton(title: "剪贴", id: "key_clipboard") { [weak self] in
@@ -775,10 +891,19 @@ final class KeyboardViewController: UIInputViewController {
             }
             clip.titleLabel?.font = .systemFont(ofSize: 16)
             clip.backgroundColor = palette.functionKey
-            clip.widthAnchor.constraint(equalToConstant: 46).isActive = true
+            clip.widthAnchor.constraint(equalToConstant: 44).isActive = true
             row.addArrangedSubview(clip)
+
+            let phrase = makeKeyButton(title: "短语", id: "key_phrases") { [weak self] in
+                self?.switchMode(.phrases)
+            }
+            phrase.titleLabel?.font = .systemFont(ofSize: 16)
+            phrase.backgroundColor = palette.functionKey
+            phrase.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            row.addArrangedSubview(phrase)
         } else {
-            let backTarget = mode == .clipboard ? modeBeforeClipboard : modeBeforeNumbers
+            let backTarget = mode == .clipboard ? modeBeforeClipboard
+                : mode == .phrases ? modeBeforePhrases : modeBeforeNumbers
             let back = makeKeyButton(
                 title: backTarget == .chinese ? "拼音" : "ABC", id: "key_mode"
             ) { [weak self] in
@@ -802,7 +927,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         ret.titleLabel?.font = .systemFont(ofSize: 16)
         ret.backgroundColor = palette.functionKey
-        ret.widthAnchor.constraint(equalToConstant: 72).isActive = true
+        ret.widthAnchor.constraint(equalToConstant: 68).isActive = true
         row.addArrangedSubview(ret)
         return row
     }
@@ -827,6 +952,9 @@ final class KeyboardViewController: UIInputViewController {
         }
         if newMode == .clipboard, mode == .chinese || mode == .english {
             modeBeforeClipboard = mode
+        }
+        if newMode == .phrases, mode == .chinese || mode == .english {
+            modeBeforePhrases = mode
         }
         if mode == .chinese && newMode != .chinese {
             commitCompositionIfNeeded()
