@@ -203,6 +203,30 @@ final class QingjianUITests: XCTestCase {
         }
     }
 
+    func testShuangpinSettingPersistsAfterRelaunch() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+
+        let picker = app.buttons["shuangpinPicker"]
+        XCTAssertTrue(scrollUntilHittable(picker, in: app), "双拼方案应滚动到屏内")
+        let titles = ["全拼（关）", "小鹤双拼", "自然码", "智能ABC", "小浪双拼", "首道双拼", "拼音加加"]
+        let original = titles.first { picker.label.contains($0) } ?? "全拼（关）"
+        choosePickerOption("小鹤双拼", from: picker, in: app)
+        XCTAssertTrue(scrollUntilHittable(picker, in: app))
+        XCTAssertTrue(picker.label.contains("小鹤双拼"), "应选中小鹤双拼：\(picker.label)")
+
+        app.terminate()
+        app.launch()
+        let relaunched = app.buttons["shuangpinPicker"]
+        XCTAssertTrue(scrollUntilHittable(relaunched, in: app), "重启后双拼方案应滚动到屏内")
+        XCTAssertTrue(relaunched.label.contains("小鹤双拼"),
+                      "重启后应保留小鹤双拼：\(relaunched.label)")
+        choosePickerOption(original, from: relaunched, in: app)
+        XCTAssertTrue(scrollUntilHittable(relaunched, in: app))
+        XCTAssertTrue(relaunched.label.contains(original), "测试结束恢复原方案")
+    }
+
     private func choosePickerOption(_ title: String, from picker: XCUIElement,
                                     in app: XCUIApplication) {
         XCTAssertTrue(picker.exists && picker.isHittable, "Picker 必须在屏内：\(picker.identifier)")

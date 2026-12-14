@@ -26,6 +26,11 @@
 //!
 //! 模糊音（0.3.12）：`qj_set_fuzzy` 按 `FuzzyRules::NAMES` 位序设置九条规则，
 //! 缺省全关；改动后立即重查当前拼音，模糊候选仍排在精确候选之后。
+//!
+//! 双拼（0.3.13）：`qj_set_shuangpin` 按编号选方案（0 全拼，1 小鹤，
+//! 2 自然码，3 智能 ABC，4 小浪，5 首道，6 拼音加加；未知编号回落全拼）。
+//! 微软 / 搜狗 / 紫光三套的 ing 在 `;` 键上，iOS 26 键键盘组句中打不出
+//! 分号，故不在 iOS 提供；引擎本身九套齐全，桌面端可用。
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -35,7 +40,7 @@ use std::ptr;
 use std::collections::HashSet;
 
 use bamboo_slip::FontLibrary;
-use qingjian_core::{Candidate, Engine, FuzzyRules, Language, Sense, Translation};
+use qingjian_core::{Candidate, Engine, FuzzyRules, Language, Sense, ShuangpinScheme, Translation};
 use qingjian_dictionary::{Dictionary, WordList};
 use qingjian_learning::{FrequencyLearner, VocabularyBook};
 use qingjian_lm::BigramModel;
@@ -89,6 +94,8 @@ pub struct State {
     gloss_enabled: bool,
     /// 模糊音规则，位序与 `FuzzyRules::NAMES` 一致，缺省全关。
     fuzzy_mask: u32,
+    /// 双拼方案编号（见 `qj_set_shuangpin`），0 为全拼，缺省全拼。
+    shuangpin_code: u32,
     /// 随包译词表路径（重读个人词库时重建分层译者用）。
     glossary_path: Option<String>,
     /// 个人词库文件路径（App Group 共享目录里的 `user-glossary-en.tsv`）。
@@ -202,6 +209,7 @@ fn create(dict_path: &str, lm_path: Option<&str>, learn_dir: Option<&str>) -> *m
         engine,
         gloss_enabled: true,
         fuzzy_mask: 0,
+        shuangpin_code: 0,
         glossary_path: None,
         personal_path: None,
         personal_words: HashSet::new(),
@@ -652,6 +660,39 @@ pub extern "C" fn qj_set_fuzzy(state: *mut State, mask: u32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn qj_fuzzy_mask(state: *mut State) -> u32 {
     state_mut(&state).map_or(0, |state| state.fuzzy_mask)
+}
+
+/// 双拼方案编号到引擎方案的映射。微软 / 搜狗 / 紫光的 ing 在 `;` 键上，
+/// iOS 26 键键盘组句中打不出分号，不提供；未知编号回落全拼（`None`）。
+fn shuangpin_scheme(code: u32) -> Option<ShuangpinScheme> {
+    match code {
+        1 => Some(ShuangpinScheme::Xiaohe),
+        2 => Some(ShuangpinScheme::Ziranma),
+        3 => Some(ShuangpinScheme::Abc),
+        4 => Some(ShuangpinScheme::Xiaolang),
+        5 => Some(ShuangpinScheme::Shoudao),
+        6 => Some(ShuangpinScheme::Jiajia),
+        _ => None,
+    }
+}
+
+/// 设置双拼方案：0 全拼（关），1 小鹤，2 自然码，3 智能 ABC，4 小浪，
+/// 5 首道，6 拼音加加；未知编号回落全拼。改动后立即重查当前输入。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_set_shuangpin(state: *mut State, code: u32) {
+    let Some(state) = state_mut(&state) else {
+        return;
+    };
+    let scheme = shuangpin_scheme(code);
+    state.engine.set_shuangpin(scheme);
+    state.shuangpin_code = if scheme.is_some() { code } else { 0 };
+    state.refresh();
+}
+
+/// 回读当前双拼方案编号（0 全拼）；空指针返回 0。
+#[unsafe(no_mangle)]
+pub extern "C" fn qj_shuangpin_code(state: *mut State) -> u32 {
+    state_mut(&state).map_or(0, |state| state.shuangpin_code)
 }
 
 /// 第 `index` 个候选的英文译词（首条释义的译文，如 `hello`，不带词性——

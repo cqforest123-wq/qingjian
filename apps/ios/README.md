@@ -43,6 +43,11 @@ UserDefaults，键名为 `keyboardTheme`、`keyboardHeight`、`keyboardSpacing`�
 0.3.12 新增模糊音开关，可分别设置平翘舌、鼻音等九组读音；设置在主 App 与键盘间共享，
 精确拼音候选仍优先。
 
+0.3.13 新增双拼方案：全拼之外可选小鹤、自然码、智能ABC、小浪、首道、拼音加加
+（编号存 App Group 共享 defaults 的 `shuangpinScheme`，键盘每次出现时同步，改后即时
+重查）。微软、搜狗、紫光三套的 ing 在 `;` 键上，iOS 26 键键盘组句中打不出分号，
+不在 iOS 提供；引擎九套齐全，桌面端可用。
+
 ## 目录
 
 - `Qingjian/` — Xcode 工程（`xcodegen generate` 生成，不要手改 `.xcodeproj`）

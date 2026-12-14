@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var learnInfo = ""
     @State private var glossEnabled = QingjianEngine.glossEnabledPref
     @State private var fuzzyMask = QingjianEngine.fuzzyMaskPref
+    @State private var shuangpinCode = QingjianEngine.shuangpinCodePref
     @State private var learningLanguage = QingjianEngine.learningLanguagePref
     @State private var personal: [(word: String, english: String)] = []
     @State private var newWord = ""
@@ -199,6 +200,20 @@ struct ContentView: View {
                         QingjianEngine.fuzzyMaskPref = mask
                         QingjianEngine.shared.applyFuzzyPref()
                     }
+                }
+                Section("双拼") {
+                    Picker("双拼方案", selection: $shuangpinCode) {
+                        ForEach(QingjianEngine.shuangpinOptions, id: \.code) { option in
+                            Text(option.title).tag(option.code)
+                        }
+                    }
+                    .accessibilityIdentifier("shuangpinPicker")
+                    .onChange(of: shuangpinCode) { _, code in
+                        QingjianEngine.shuangpinCodePref = code
+                        QingjianEngine.shared.applyShuangpinPref()
+                    }
+                    Text("两键一个音节：如「开发」小鹤打 kdfa、自然码打 klfa，拼音行显示解码后的全拼。微软、搜狗、紫光三套的 ing 在分号键上，26 键键盘打不出，这里不提供。")
+                        .font(.footnote)
                 }
                 Section("个人词库") {
                     Text("自己加的中文→英文，候选译词优先显示你的。加完切回键盘即生效。")

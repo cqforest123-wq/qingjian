@@ -37,6 +37,9 @@ void qj_set_gloss_enabled(void *state, uint8_t enabled);
 // bit0..bit8: z_zh, c_ch, s_sh, n_l, f_h, l_r, an_ang, en_eng, in_ing。
 void qj_set_fuzzy(void *state, uint32_t mask);
 uint32_t qj_fuzzy_mask(void *state);
+// 0 全拼，1 小鹤，2 自然码，3 智能ABC，4 小浪，5 首道，6 拼音加加；未知回落全拼。
+void qj_set_shuangpin(void *state, uint32_t code);
+uint32_t qj_shuangpin_code(void *state);
 size_t qj_candidate_gloss(void *state, size_t index, char *buf, size_t buf_len);
 uint8_t qj_select_gloss(void *state, size_t index);
 size_t qj_candidate_gloss_detail(void *state, size_t index, char *buf, size_t buf_len);

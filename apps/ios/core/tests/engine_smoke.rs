@@ -75,6 +75,35 @@ fn fuzzy_s_sh_changes_candidates_and_mask_round_trips() {
 }
 
 #[test]
+fn shuangpin_schemes_decode_and_unknown_falls_back_to_full_pinyin() {
+    let st = open();
+    assert_eq!(qj_shuangpin_code(st), 0, "缺省应为全拼");
+
+    // 小鹤：kd = kai，fa = fa
+    qj_set_shuangpin(st, 1);
+    assert_eq!(qj_shuangpin_code(st), 1);
+    push_str(st, "kdfa");
+    assert_eq!(read_string(|b, n| qj_candidate(st, 0, b, n)), "开发");
+    assert_eq!(read_string(|b, n| qj_preedit(st, b, n)), "kai'fa");
+
+    // 自然码：kl = kai，fa = fa；同一词换一套键位仍出「开发」
+    qj_reset(st);
+    qj_set_shuangpin(st, 2);
+    assert_eq!(qj_shuangpin_code(st), 2);
+    push_str(st, "klfa");
+    assert_eq!(read_string(|b, n| qj_candidate(st, 0, b, n)), "开发");
+    assert_eq!(read_string(|b, n| qj_preedit(st, b, n)), "kai'fa");
+
+    // 未知编号回落全拼，全拼照常打字
+    qj_reset(st);
+    qj_set_shuangpin(st, 99);
+    assert_eq!(qj_shuangpin_code(st), 0, "未知编号应回落全拼");
+    push_str(st, "nihao");
+    assert_eq!(read_string(|b, n| qj_candidate(st, 0, b, n)), "你好");
+    qj_destroy(st);
+}
+
+#[test]
 fn backspace_space_enter() {
     let st = open();
     push_str(st, "ni");

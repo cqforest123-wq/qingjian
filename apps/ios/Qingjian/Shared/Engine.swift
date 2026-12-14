@@ -177,6 +177,24 @@ final class QingjianEngine {
         set { glossDefaults.set(Int(newValue), forKey: "fuzzyMask") }
     }
 
+    /// 双拼方案编号，缺省 0（全拼）。编号与 Rust `qj_set_shuangpin` 一致；
+    /// 微软 / 搜狗 / 紫光的 ing 在分号键上，26 键键盘打不出，不提供。
+    static var shuangpinCodePref: UInt32 {
+        get { UInt32(truncatingIfNeeded: glossDefaults.integer(forKey: "shuangpinScheme")) }
+        set { glossDefaults.set(Int(newValue), forKey: "shuangpinScheme") }
+    }
+
+    /// 双拼方案选项：编号与面向用户的名字。
+    static let shuangpinOptions: [(code: UInt32, title: String)] = [
+        (0, "全拼（关）"),
+        (1, "小鹤双拼"),
+        (2, "自然码"),
+        (3, "智能ABC"),
+        (4, "小浪双拼"),
+        (5, "首道双拼"),
+        (6, "拼音加加"),
+    ]
+
     /// 模糊音设置项：键名、面向用户的说明与对应位。
     static let fuzzyRules: [(key: String, title: String, bit: UInt32)] = [
         ("z_zh", "z = zh（资 / 知）", 1 << 0),
@@ -218,6 +236,7 @@ final class QingjianEngine {
         // 音标表懒装：只有长按候选看详情时才用，不占键盘常驻内存。
         applyGlossPref()
         applyFuzzyPref()
+        applyShuangpinPref()
     }
 
     /// 把译词开关偏好同步进引擎（键盘每次出现时调，主 App 改完即时生效）。
@@ -230,6 +249,12 @@ final class QingjianEngine {
     func applyFuzzyPref() {
         guard let state else { return }
         qj_set_fuzzy(state, Self.fuzzyMaskPref)
+    }
+
+    /// 把双拼方案同步进引擎，改偏好后即时重查当前输入。
+    func applyShuangpinPref() {
+        guard let state else { return }
+        qj_set_shuangpin(state, Self.shuangpinCodePref)
     }
 
     /// 重读个人词库文件（主 App 增删后，键盘每次出现时调）。
