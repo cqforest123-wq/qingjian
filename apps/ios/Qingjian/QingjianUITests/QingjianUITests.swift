@@ -2179,6 +2179,46 @@ final class QingjianUITests: XCTestCase {
                        "点按释义后应把 apples 替换为苹果")
     }
 
+    func testEnglishReversePossessiveWord() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5)
+                      || app.buttons["key_n"].waitForExistence(timeout: 5))
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+
+        typeKeys(app, "apple")
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_27"].tap()
+        app.buttons["key_mode"].tap()
+        app.buttons["key_s"].tap()
+
+        let reverse = app.descendants(matching: .any)
+            .matching(identifier: "reverseLookupStrip").firstMatch
+        XCTAssertTrue(reverse.waitForExistence(timeout: 10), "apple's 应显示英文反查条")
+        let reverseLabel = app.buttons["reverseLookupLabel"]
+        XCTAssertTrue(reverseLabel.label.contains("apple's") || reverseLabel.label.contains("apple’s"),
+                      "反查条应保留实际输入的所有格形式：\(reverseLabel.label)")
+        XCTAssertTrue(reverseLabel.label.contains("apple"), "反查条应显示 apple：\(reverseLabel.label)")
+        XCTAssertTrue(reverseLabel.label.contains("苹果"), "反查条应包含中文释义：\(reverseLabel.label)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "possessive-reverse-strip"
+        shot.lifetime = .keepAlways
+        add(shot)
+        reverseLabel.tap()
+        let replaced = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "苹果"), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [replaced], timeout: 5), .completed,
+                       "点按释义后应连同所有格撇号一起替换为苹果")
+    }
+
     func testEnglishReverseLookupCollectTogglePreservesInput() throws {
         let app = XCUIApplication()
         app.terminate()

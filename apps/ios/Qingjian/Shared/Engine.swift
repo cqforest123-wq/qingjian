@@ -30,7 +30,15 @@ final class QingjianEngine {
 
     /// 从只读 `.qj` 释义表建立英文释义到中文词条的精确索引，首次请求后复用。
     func reverseGlossaryMatch(for english: String) -> ReverseGlossaryMatch? {
-        let key = english.lowercased()
+        let typedKey = english.lowercased()
+        let key: String
+        if typedKey.hasSuffix("'s") || typedKey.hasSuffix("’s") {
+            key = String(typedKey.dropLast(2))
+        } else if typedKey.hasSuffix("s'") || typedKey.hasSuffix("s’") {
+            key = String(typedKey.dropLast())
+        } else {
+            key = typedKey
+        }
         guard key.count >= 2, key.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
         if reverseGlossaryCache == nil {
             reverseGlossaryCache = Self.loadReverseGlossary()

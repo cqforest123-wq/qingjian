@@ -587,6 +587,30 @@ final class KeyboardViewController: UIInputViewController {
         reverseStripKey = nil
     }
 
+    /// 提取光标前的英文单词；只把完整的所有格尾缀并入单词，不扩展到缩写。
+    private func reverseLookupForm(before text: String) -> String {
+        let chars = Array(text)
+        guard let last = chars.last else { return "" }
+        let letters: (Character) -> Bool = { $0.isASCII && $0.isLetter }
+        if last == "s" || last == "S", chars.count >= 4,
+           (chars[chars.count - 2] == "'" || chars[chars.count - 2] == "’") {
+            var start = chars.count - 3
+            while start >= 0, letters(chars[start]) { start -= 1 }
+            if chars.count - 3 - start >= 2 {
+                return String(chars[(start + 1)...])
+            }
+        }
+        if (last == "'" || last == "’"), chars.count >= 4,
+           chars[chars.count - 2] == "s" || chars[chars.count - 2] == "S" {
+            var start = chars.count - 3
+            while start >= 0, letters(chars[start]) { start -= 1 }
+            if chars.count - 3 - start >= 2 {
+                return String(chars[(start + 1)...])
+            }
+        }
+        return String(chars.reversed().prefix(while: letters).reversed())
+    }
+
     /// 英文光标前连续字母命中词典时显示反查；点中文将当前英文词替换上屏。
     private func refreshReverseStrip() {
         guard mode == .english, let container = candidateBarContainer,
@@ -594,7 +618,7 @@ final class KeyboardViewController: UIInputViewController {
             hideReverseStrip()
             return
         }
-        let word = String(before.reversed().prefix(while: { $0.isASCII && $0.isLetter }).reversed())
+        let word = reverseLookupForm(before: before)
         guard let match = engine.reverseGlossaryMatch(for: word) else {
             hideReverseStrip()
             return
@@ -650,7 +674,7 @@ final class KeyboardViewController: UIInputViewController {
         label.addAction(UIAction { [weak self] _ in
             guard let self,
                   let before = self.textDocumentProxy.documentContextBeforeInput else { return }
-            let current = String(before.reversed().prefix(while: { $0.isASCII && $0.isLetter }).reversed())
+            let current = self.reverseLookupForm(before: before)
             guard current.lowercased() == match.typedForm.lowercased() else { return }
             for _ in current { self.textDocumentProxy.deleteBackward() }
             self.textDocumentProxy.insertText(match.chinese)
