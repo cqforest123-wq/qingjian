@@ -30,6 +30,7 @@ final class KeyboardViewController: UIInputViewController {
     private var preeditLabel: UILabel!
     private var backspaceTimer: Timer?
     private var didLongPressBackspace = false
+    private var didLongPressAccent = false
     /// 空格拖动移光标（系统键盘式触控板）：已应用的字符位移与松手后
     /// 短暂抑制空格上屏的截止时间（拖动松手不该再补一个空格）。
     private var spacePanAppliedChars = 0
@@ -57,6 +58,7 @@ final class KeyboardViewController: UIInputViewController {
     /// 按键放大预览：按下字母/数字/标点键时键上方浮出大字气泡，
     /// 和系统键盘一样，手指挡住键面也看得清按的是哪个，松手消失。
     private var keyPopup: UIView?
+    private var accentVariantPanel: UIView?
     /// 回车键：文字随宿主输入框类型变（搜索/发送/完成…），系统键盘式。
     private weak var returnButton: UIButton?
 
@@ -114,6 +116,7 @@ final class KeyboardViewController: UIInputViewController {
         hideGlossDetail()
         hideCommitStrip()
         hideExpandedPanel()
+        hideAccentVariantPanel()
     }
 
     // MARK: - UI 骨架
@@ -138,6 +141,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func rebuildRows() {
         hideKeyPopup()
+        hideAccentVariantPanel()
         hideIdleStrip()
         hideCommitStrip()
         hideExpandedPanel()
@@ -836,9 +840,11 @@ final class KeyboardViewController: UIInputViewController {
         let row = makeRowStack()
         for ch in letters {
             let title = upper ? String(ch).uppercased() : String(ch)
-            row.addArrangedSubview(makeKeyButton(title: title, id: "key_\(ch)", popup: true) { [weak self] in
+            let button = makeKeyButton(title: title, id: "key_\(ch)", popup: true) { [weak self] in
                 self?.tapLetter(ch)
-            })
+            }
+            addAccentLongPress(to: button, letter: ch)
+            row.addArrangedSubview(button)
         }
         // 二行缩进：asdf 行左右各缩进约半个键宽，键宽与第一行接近。
         guard secondRow, appearance.layout == .secondRowInset else { return row }
@@ -869,9 +875,11 @@ final class KeyboardViewController: UIInputViewController {
         row.addArrangedSubview(shiftBtn)
         for ch in "zxcvbnm" {
             let title = upper ? String(ch).uppercased() : String(ch)
-            row.addArrangedSubview(makeKeyButton(title: title, id: "key_\(ch)", popup: true) { [weak self] in
+            let button = makeKeyButton(title: title, id: "key_\(ch)", popup: true) { [weak self] in
                 self?.tapLetter(ch)
-            })
+            }
+            addAccentLongPress(to: button, letter: ch)
+            row.addArrangedSubview(button)
         }
         row.addArrangedSubview(makeBackspaceButton())
         return row
@@ -1371,6 +1379,92 @@ final class KeyboardViewController: UIInputViewController {
         keyPopup = nil
     }
 
+    private func addAccentLongPress(to button: UIButton, letter: Character) {
+        guard Self.accentVariants[String(letter)] != nil else { return }
+        let gesture = UILongPressGestureRecognizer(target: self, action: #selector(accentLongPress(_:)))
+        gesture.minimumPressDuration = 0.45
+        gesture.cancelsTouchesInView = false
+        button.addGestureRecognizer(gesture)
+    }
+
+    @objc private func accentLongPress(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began, mode == .english,
+              let button = gesture.view as? UIButton,
+              let title = button.accessibilityIdentifier?.replacingOccurrences(of: "key_", with: ""),
+              let variants = Self.accentVariants[title] else { return }
+        didLongPressAccent = true
+        hideKeyPopup()
+        showAccentVariantPanel(variants, above: button)
+    }
+
+    private func showAccentVariantPanel(_ variants: [String], above button: UIButton) {
+        hideAccentVariantPanel()
+        let labels = variants.map { value -> String in
+            guard shift != .off else { return value }
+            // 大写 ß 用 ẞ，避免 String.uppercased() 扩成两个字符 SS。
+            return value == "ß" ? "ẞ" : value.uppercased()
+        }
+        // 窄屏（如分屏）时按钮等比收窄，变体条整体不出键盘边界。
+        let buttonWidth = min(36, (view.bounds.width - 8) / CGFloat(labels.count))
+        let width = CGFloat(labels.count) * buttonWidth
+        let height: CGFloat = 52
+        let keyFrame = button.convert(button.bounds, to: view)
+        let x = min(max(keyFrame.midX - width / 2, 4), view.bounds.width - width - 4)
+        let y = max(keyFrame.minY - height - 6, 2)
+        let panel = UIView(frame: CGRect(x: x, y: y, width: width, height: height))
+        panel.backgroundColor = palette.key
+        panel.layer.cornerRadius = 10
+        panel.layer.shadowColor = UIColor.black.cgColor
+        panel.layer.shadowOffset = CGSize(width: 0, height: 2)
+        panel.layer.shadowRadius = 6
+        panel.layer.shadowOpacity = 0.25
+        panel.accessibilityIdentifier = "accentVariantPanel"
+        let row = UIStackView(frame: panel.bounds)
+        row.axis = .horizontal
+        row.distribution = .fillEqually
+        for value in labels {
+            let choice = UIButton(type: .system)
+            choice.setTitle(value, for: .normal)
+            choice.setTitleColor(palette.text, for: .normal)
+            choice.titleLabel?.font = .systemFont(ofSize: 20)
+            choice.accessibilityIdentifier = "accentVariant_\(value)"
+            choice.accessibilityLabel = value
+            choice.addAction(UIAction { [weak self] _ in self?.selectAccentVariant(value) }, for: .touchUpInside)
+            row.addArrangedSubview(choice)
+        }
+        panel.addSubview(row)
+        view.addSubview(panel)
+        accentVariantPanel = panel
+    }
+
+    private func selectAccentVariant(_ value: String) {
+        // 长按后滑到变体上松手时原键的 tapLetter 不会触发，
+        // 抑制标记在这里清掉，免得吞掉下一个正常字母。
+        didLongPressAccent = false
+        textDocumentProxy.insertText(value)
+        hideAccentVariantPanel()
+        if shift == .on {
+            shift = .off
+            rebuildRows()
+        }
+    }
+
+    private func hideAccentVariantPanel() {
+        accentVariantPanel?.removeFromSuperview()
+        accentVariantPanel = nil
+    }
+
+    private static let accentVariants: [String: [String]] = [
+        "a": ["a", "à", "á", "â", "ä", "æ", "ã", "å", "ā"],
+        "e": ["e", "è", "é", "ê", "ë", "ē", "ė", "ę"],
+        "i": ["i", "ì", "í", "î", "ï", "ī", "į"],
+        "o": ["o", "ò", "ó", "ô", "ö", "õ", "ø", "ō", "œ"],
+        "u": ["u", "ù", "ú", "û", "ü", "ū"],
+        "y": ["y", "ÿ"], "n": ["n", "ñ"], "c": ["c", "ç", "ć", "č"],
+        "s": ["s", "ß", "ś", "š"], "l": ["l", "ł"],
+        "z": ["z", "ź", "ż", "ž"], "d": ["d", "ð"],
+    ]
+
     /// 功能键改用 SF Symbol 图标（地球仪/Shift/退格），与系统键盘同一套符号。
     private func setKeySymbol(_ button: UIButton, _ name: String, size: CGFloat = 19) {
         button.setTitle(nil, for: .normal)
@@ -1599,6 +1693,11 @@ final class KeyboardViewController: UIInputViewController {
 
     private func tapLetter(_ ch: Character) {
         lastSpaceTap = nil
+        if didLongPressAccent {
+            didLongPressAccent = false
+            return
+        }
+        hideAccentVariantPanel()
         if mode == .english {
             let text = shift != .off ? String(ch).uppercased() : String(ch)
             textDocumentProxy.insertText(text)

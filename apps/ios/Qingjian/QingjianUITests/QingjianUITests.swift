@@ -1452,6 +1452,48 @@ final class QingjianUITests: XCTestCase {
         XCTAssertFalse(popup.exists, "松手后气泡应消失")
     }
 
+    /// 英文模式长按字母显示重音变体，并抑制长按触发键的原字母。
+    func testEnglishLongPressAccentVariants() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+
+        app.buttons["key_e"].press(forDuration: 1.0)
+        let panel = app.otherElements["accentVariantPanel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "长按 e 后应出现重音变体条，实际存在：\(panel.exists)")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "accent-variants"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let firstValue = field.value as? String ?? ""
+        // 空输入框的 value 是占位文案；长按没把 e 打进去时仍是它。
+        XCTAssertEqual(firstValue, "点这里，用青简键盘打字", "长按 e 不应输入原字母，实际值：\(firstValue)")
+        app.buttons["accentVariant_é"].tap()
+        let afterE = field.value as? String ?? ""
+        XCTAssertEqual(afterE, "é", "点选 é 后输入框应为 é，实际值：\(afterE)")
+        XCTAssertFalse(panel.exists, "点选变体后变体条应消失，实际存在：\(panel.exists)")
+
+        app.buttons["key_shift"].tap()
+        app.buttons["key_a"].press(forDuration: 1.0)
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "长按大写 A 后应出现重音变体条，实际存在：\(panel.exists)")
+        app.buttons["accentVariant_À"].tap()
+        let afterUpperA = field.value as? String ?? ""
+        XCTAssertEqual(afterUpperA, "éÀ", "点选大写 À 后输入框应为 éÀ，实际值：\(afterUpperA)")
+    }
+
     /// 回车键随输入框类型变字：普通框「换行」，搜索框「搜索」（蓝底），
     /// 切回普通框恢复「换行」，和系统键盘一样。
     func testReturnKeyFollowsFieldType() throws {
