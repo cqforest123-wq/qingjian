@@ -23,6 +23,42 @@ final class QingjianUITests: XCTestCase {
         return false
     }
 
+    /// 用元素框定位到窗口安全区内，不依赖静态文本的 isHittable 状态。
+    private func scrollIntoView(_ element: XCUIElement, in app: XCUIApplication,
+                                maxSteps: Int = 24) -> Bool {
+        let window = app.windows.firstMatch
+        guard window.waitForExistence(timeout: 5) else { return false }
+        let windowFrame = window.frame
+        let safeFrame = windowFrame.inset(by: UIEdgeInsets(top: 90, left: 0, bottom: 40, right: 0))
+
+        func isInSafeArea() -> Bool {
+            guard element.exists else { return false }
+            let frame = element.frame
+            let center = CGPoint(x: frame.midX, y: frame.midY)
+            return !frame.isEmpty && safeFrame.intersects(frame)
+                && safeFrame.contains(center)
+        }
+
+        if isInSafeArea() { return true }
+
+        func drag(from startY: CGFloat, to endY: CGFloat) -> Bool {
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
+            let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            usleep(150_000)
+            return isInSafeArea()
+        }
+
+        // 手指上拖使内容上移，先向下找；再反向回找目标。
+        for _ in 0..<maxSteps {
+            if drag(from: 0.75, to: 0.45) { return true }
+        }
+        for _ in 0..<maxSteps {
+            if drag(from: 0.45, to: 0.75) { return true }
+        }
+        return isInSafeArea()
+    }
+
     /// 点开关本体（右端旋钮处）：点元素中心落在标签上，SwiftUI Toggle 不一定切换。
     private func tapSwitch(_ element: XCUIElement) {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
@@ -57,30 +93,30 @@ final class QingjianUITests: XCTestCase {
         app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
         app.launch()
         let statsLink = app.buttons["wordbookStatisticsLink"]
-        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应存在且可点击")
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
         let exportButton = app.buttons["wordbookExportButton"]
-        XCTAssertTrue(scrollUntilHittable(exportButton, in: app), "导出入口应可见")
+        XCTAssertTrue(scrollIntoView(exportButton, in: app), "导出入口应可见")
         XCTAssertTrue(exportButton.exists, "有生词时应显示导出入口")
         XCTAssertTrue(exportButton.isHittable, "导出入口应可点击")
-        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应存在且可点击")
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
         statsLink.tap()
 
         let total = app.staticTexts["wordbookStatsTotal"]
-        XCTAssertTrue(scrollUntilHittable(total, in: app), "总数应可见")
+        XCTAssertTrue(scrollIntoView(total, in: app), "总数应可见")
         let totalCount = Int(total.label) ?? -1
         let dueElement = app.staticTexts["wordbookStatsDue"]
-        XCTAssertTrue(scrollUntilHittable(dueElement, in: app), "到期数应可见")
+        XCTAssertTrue(scrollIntoView(dueElement, in: app), "到期数应可见")
         let due = Int(dueElement.label) ?? -1
         let notDueElement = app.staticTexts["wordbookStatsNotDue"]
-        XCTAssertTrue(scrollUntilHittable(notDueElement, in: app), "未到期数应可见")
+        XCTAssertTrue(scrollIntoView(notDueElement, in: app), "未到期数应可见")
         let notDue = Int(notDueElement.label) ?? -1
         let masteredElement = app.staticTexts["wordbookStatsMastered"]
-        XCTAssertTrue(scrollUntilHittable(masteredElement, in: app), "已掌握数应可见")
+        XCTAssertTrue(scrollIntoView(masteredElement, in: app), "已掌握数应可见")
         let mastered = Int(masteredElement.label) ?? -1
         let stageElements = (0..<4).map { app.staticTexts["wordbookStatsStage\($0)"] }
         var stageCounts: [Int] = []
         for (index, element) in stageElements.enumerated() {
-            XCTAssertTrue(scrollUntilHittable(element, in: app), "第\(index)档位数字应可见")
+            XCTAssertTrue(scrollIntoView(element, in: app), "第\(index)档位数字应可见")
             stageCounts.append(Int(element.label) ?? -1)
         }
         XCTAssertGreaterThan(totalCount, 0, "种子生词应计入总数")
@@ -103,7 +139,7 @@ final class QingjianUITests: XCTestCase {
         let sameDayWord = displayed.label
         app.buttons["查看词条"].tap()
         let statsLink = app.buttons["wordbookStatisticsLink"]
-        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应存在且可点击")
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
         statsLink.tap()
         let lookupCount = app.staticTexts["footprintLookups"]
         XCTAssertTrue(lookupCount.waitForExistence(timeout: 5))
@@ -113,7 +149,7 @@ final class QingjianUITests: XCTestCase {
         app.launch()
         XCTAssertEqual(app.staticTexts["dailyWordChinese"].label, sameDayWord,
                        "同日重启后每日一词应保持一致")
-        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应存在且可点击")
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
         statsLink.tap()
         XCTAssertEqual(Int(app.staticTexts["footprintLookups"].label) ?? 0, afterTap,
                        "学习足迹应在重启后保留")
@@ -326,7 +362,7 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(diagButton, in: app), "诊断入口应存在且可点击")
         diagButton.tap()
         let diag = app.staticTexts["diagResult"]
-        XCTAssertTrue(scrollUntilHittable(diag, in: app), "diagResult 没出现")
+        XCTAssertTrue(scrollIntoView(diag, in: app), "diagResult 没出现")
         XCTAssertTrue(diag.label.contains("physFootprintMB"), "诊断应含 footprint：\(diag.label)")
         XCTAssertTrue(diag.label.contains("个人词库"), "诊断应含个人词库：\(diag.label)")
         XCTAssertTrue(diag.label.contains("mmap"), "诊断应含数据文件：\(diag.label)")
@@ -334,7 +370,7 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(stressButton, in: app), "压力测试入口应存在且可点击")
         stressButton.tap()
         let stress = app.staticTexts["stressResult"]
-        XCTAssertTrue(scrollUntilHittable(stress, in: app), "stressResult 没出现")
+        XCTAssertTrue(scrollIntoView(stress, in: app), "stressResult 没出现")
         let pred = NSPredicate(format: "label CONTAINS %@", "stressDone iterations=500")
         expectation(for: pred, evaluatedWith: stress, handler: nil)
         waitForExpectations(timeout: 60)
@@ -773,8 +809,7 @@ final class QingjianUITests: XCTestCase {
         app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
         app.launch()
         let link = app.buttons["reviewEntryLink"]
-        for _ in 0..<8 where !link.exists { app.swipeUp() }
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "复习入口没找到")
+        XCTAssertTrue(scrollIntoView(link, in: app), "复习入口没找到或未滚动到安全区")
         XCTAssertTrue(link.label.contains("1 个"),
                       "到期应只有 1 个（未到期的谢谢不进队列）：\(link.label)")
         link.tap()
@@ -800,7 +835,7 @@ final class QingjianUITests: XCTestCase {
         app.buttons["reviewBack"].tap()
         // 回生词本：你好已推进间隔，今天没有到期的了
         let linkAfter = app.buttons["reviewEntryLink"]
-        XCTAssertTrue(linkAfter.waitForExistence(timeout: 10), "返回后复习入口没找到")
+        XCTAssertTrue(scrollIntoView(linkAfter, in: app), "返回后复习入口没找到或未滚动到安全区")
         XCTAssertTrue(linkAfter.label.contains("没有到期的"),
                       "复习后到期数应归零：\(linkAfter.label)")
     }
@@ -814,8 +849,7 @@ final class QingjianUITests: XCTestCase {
         app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
         app.launch()
         let link = app.buttons["reviewEntryLink"]
-        for _ in 0..<8 where !link.exists { app.swipeUp() }
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "复习入口没找到")
+        XCTAssertTrue(scrollIntoView(link, in: app), "复习入口没找到或未滚动到安全区")
         XCTAssertTrue(link.label.contains("1 个"),
                       "已掌握的再见不进队列，到期应只有 1 个：\(link.label)")
         link.tap()
@@ -840,15 +874,15 @@ final class QingjianUITests: XCTestCase {
                       "汇总应对账：\(summary.label)")
         app.buttons["reviewBack"].tap()
         let linkAfter = app.buttons["reviewEntryLink"]
-        XCTAssertTrue(linkAfter.waitForExistence(timeout: 10), "返回后复习入口没找到")
+        XCTAssertTrue(scrollIntoView(linkAfter, in: app), "返回后复习入口没找到或未滚动到安全区")
         XCTAssertTrue(linkAfter.label.contains("没有到期的"),
                       "掌握后到期数应归零：\(linkAfter.label)")
         // 统计页对账：种子再见 + 本次你好，已掌握至少 2
         let statsLink = app.buttons["wordbookStatisticsLink"]
-        XCTAssertTrue(scrollUntilHittable(statsLink, in: app), "复习统计入口应可点击")
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应可点击")
         statsLink.tap()
         let masteredElement = app.staticTexts["wordbookStatsMastered"]
-        XCTAssertTrue(scrollUntilHittable(masteredElement, in: app), "已掌握数应可见")
+        XCTAssertTrue(scrollIntoView(masteredElement, in: app), "已掌握数应可见")
         XCTAssertGreaterThanOrEqual(Int(masteredElement.label) ?? -1, 2,
                                     "已掌握应至少 2（再见+你好）：\(masteredElement.label)")
     }
@@ -1810,7 +1844,7 @@ final class QingjianUITests: XCTestCase {
 
         // 种子：词 2 个（选过 8 次）+ 拼音选择 1 + 上下文 1 + 自造词 1 = 5 条
         let stats = app.staticTexts["candidateLearningStats"]
-        XCTAssertTrue(scrollUntilHittable(stats, in: app, maxSwipes: 32),
+        XCTAssertTrue(scrollIntoView(stats, in: app, maxSteps: 32),
                       "候选排序学习条数应可见")
         XCTAssertTrue(stats.label.contains("已学 5 条"),
                       "种子条数应对账为 5，实际 \(stats.label)")
@@ -1832,7 +1866,7 @@ final class QingjianUITests: XCTestCase {
         confirm.tap()
         let message = app.staticTexts["candidateLearningMessage"]
         // List 懒加载：提示行在清零按钮下方，滚到可见才进层级
-        XCTAssertTrue(scrollUntilHittable(message, in: app, maxSwipes: 8),
+        XCTAssertTrue(scrollIntoView(message, in: app, maxSteps: 8),
                       "清零后应有结果提示")
         XCTAssertTrue(message.label.contains("已清零"),
                       "应明说已清零，实际 \(message.label)")
