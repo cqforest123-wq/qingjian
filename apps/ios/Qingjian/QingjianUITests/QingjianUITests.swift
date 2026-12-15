@@ -2103,6 +2103,46 @@ final class QingjianUITests: XCTestCase {
         add(shot)
     }
 
+    func testEnglishReverseGlossaryAndIdleReviewFallback() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5)
+                      || app.buttons["key_n"].waitForExistence(timeout: 5))
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+
+        typeKeys(app, "apple")
+        let reverse = app.descendants(matching: .any)
+            .matching(identifier: "reverseLookupStrip").firstMatch
+        XCTAssertTrue(reverse.waitForExistence(timeout: 10), "apple 应显示英文反查条")
+        let reverseLabel = app.buttons["reverseLookupLabel"]
+        XCTAssertTrue(reverseLabel.exists, "反查条应有可点击的释义")
+        XCTAssertTrue(reverseLabel.label.contains("苹果"), "反查条应包含中文释义：\(reverseLabel.label)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "english-reverse-glossary"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        app.buttons["key_space"].tap()
+        let reverseGone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: reverse)
+        XCTAssertEqual(XCTWaiter().wait(for: [reverseGone], timeout: 5), .completed,
+                       "空格结束单词后应隐藏反查条")
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(identifier: "idleStrip").firstMatch.waitForExistence(timeout: 5),
+            "单词结束后应恢复空闲复习条")
+
+        typeKeys(app, "qzxv")
+        XCTAssertFalse(reverse.exists, "没有词典释义的字母串不应显示反查条")
+    }
+
     @discardableResult
     private func tapCell(_ app: XCUIApplication, _ name: String) -> Bool {
         // iOS 27 的设置用 collection view；行本身的标识匹配不上时直接点行内文字；

@@ -51,6 +51,8 @@ final class KeyboardViewController: UIInputViewController {
     /// （英文+音标先行、点一下看中文、认识/忘了直接推进复习），
     /// 没有到期词时显示每日一词。开始打字立刻让位给候选。
     private var idleStrip: UIView?
+    private var reverseStrip: UIView?
+    private var reverseStripKey: String?
     private var idleStripKey: String?
     private var idleRevealed = false
     private var idleDailyCache: (day: String, word: QingjianEngine.DailyWord?)?
@@ -110,6 +112,7 @@ final class KeyboardViewController: UIInputViewController {
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         updateReturnKey()
+        updateUI()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -150,6 +153,7 @@ final class KeyboardViewController: UIInputViewController {
         hideKeyPopup()
         hideAccentVariantPanel()
         hideIdleStrip()
+        hideReverseStrip()
         hideCommitStrip()
         hideExpandedPanel()
         view.backgroundColor = palette.background
@@ -575,6 +579,85 @@ final class KeyboardViewController: UIInputViewController {
         idleStrip = nil
         idleStripKey = nil
         idleRevealed = false
+    }
+
+    private func hideReverseStrip() {
+        reverseStrip?.removeFromSuperview()
+        reverseStrip = nil
+        reverseStripKey = nil
+    }
+
+    /// 英文光标前连续字母命中词典时显示反查；点中文将当前英文词替换上屏。
+    private func refreshReverseStrip() {
+        guard mode == .english, let container = candidateBarContainer,
+              let before = textDocumentProxy.documentContextBeforeInput else {
+            hideReverseStrip()
+            return
+        }
+        let word = String(before.reversed().prefix(while: { $0.isASCII && $0.isLetter }).reversed())
+        guard let match = engine.reverseGlossaryMatch(for: word) else {
+            hideReverseStrip()
+            return
+        }
+        hideIdleStrip()
+        let key = "\(match.english.lowercased()):\(match.chinese)"
+        if reverseStripKey == key, reverseStrip?.superview === container { return }
+        hideReverseStrip()
+        let strip = UIView()
+        strip.backgroundColor = palette.candidateBar
+        strip.layer.cornerRadius = 8
+        strip.accessibilityIdentifier = "reverseLookupStrip"
+        strip.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(strip)
+        NSLayoutConstraint.activate([
+            strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            strip.topAnchor.constraint(equalTo: container.topAnchor),
+            strip.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.spacing = 8
+        row.alignment = .center
+        row.translatesAutoresizingMaskIntoConstraints = false
+        strip.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: strip.leadingAnchor, constant: 14),
+            row.trailingAnchor.constraint(equalTo: strip.trailingAnchor, constant: -10),
+            row.topAnchor.constraint(equalTo: strip.topAnchor),
+            row.bottomAnchor.constraint(equalTo: strip.bottomAnchor),
+        ])
+        let label = UIButton(type: .system)
+        let title = NSMutableAttributedString(
+            string: "\(match.english)  ",
+            attributes: [.foregroundColor: UIColor.systemBlue, .font: UIFont.systemFont(ofSize: 17, weight: .medium)])
+        title.append(NSAttributedString(
+            string: match.chinese,
+            attributes: [.foregroundColor: palette.text, .font: UIFont.systemFont(ofSize: 17, weight: .medium)]))
+        if !match.ipa.isEmpty {
+            title.append(NSAttributedString(
+                string: "  \(match.ipa)",
+                attributes: [.foregroundColor: palette.secondaryText, .font: UIFont.systemFont(ofSize: 13)]))
+        }
+        label.setAttributedTitle(title, for: .normal)
+        label.contentHorizontalAlignment = .leading
+        label.accessibilityIdentifier = "reverseLookupLabel"
+        label.accessibilityLabel = "\(match.english)，\(match.chinese)，点按替换为中文"
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.addAction(UIAction { [weak self] _ in
+            guard let self,
+                  let before = self.textDocumentProxy.documentContextBeforeInput else { return }
+            let current = String(before.reversed().prefix(while: { $0.isASCII && $0.isLetter }))
+            guard current.lowercased() == match.english.lowercased() else { return }
+            for _ in current { self.textDocumentProxy.deleteBackward() }
+            self.textDocumentProxy.insertText(match.chinese)
+            self.hideReverseStrip()
+            self.updateUI()
+        }, for: .touchUpInside)
+        row.addArrangedSubview(label)
+        row.addArrangedSubview(makeSpeakButton(word: match.english, identifier: "reverseLookupSpeak"))
+        reverseStrip = strip
+        reverseStripKey = key
     }
 
     /// 没在组句、中英文模式、上屏学习条不在时才显示。
@@ -1824,6 +1907,7 @@ final class KeyboardViewController: UIInputViewController {
                 shift = .off
                 rebuildRows()
             }
+            updateUI()
             return
         }
         hideCommitStrip()
@@ -2010,6 +2094,7 @@ final class KeyboardViewController: UIInputViewController {
         hideCommitStrip()
         textDocumentProxy.insertText(" ")
         applyAutoCapitalizationAfterBoundary()
+        updateUI()
     }
 
     /// 句首自动大写（系统键盘式）：英文模式手动打完句末标点
@@ -2128,5 +2213,6 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             refreshIdleStrip()
         }
+        refreshReverseStrip()
     }
 }

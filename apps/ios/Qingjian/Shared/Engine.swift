@@ -19,6 +19,188 @@ final class QingjianEngine {
     private(set) var ipaLoaded = false
     /// 例句表是否装上（examples-en.qj，mmap，Tatoeba 中英例句对）。
     private(set) var examplesLoaded = false
+    private var reverseGlossaryCache: [String: (chinese: String, ipa: String)]?
+
+    struct ReverseGlossaryMatch {
+        var english: String
+        var chinese: String
+        var ipa: String
+    }
+
+    /// 从只读 `.qj` 释义表建立英文释义到中文词条的精确索引，首次请求后复用。
+    func reverseGlossaryMatch(for english: String) -> ReverseGlossaryMatch? {
+        let key = english.lowercased()
+        guard key.count >= 2, key.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
+        if reverseGlossaryCache == nil {
+            reverseGlossaryCache = Self.loadReverseGlossary()
+        }
+        guard let value = reverseGlossaryCache?[key] else { return nil }
+        return ReverseGlossaryMatch(english: english, chinese: value.chinese, ipa: value.ipa)
+    }
+
+    private static func loadReverseGlossary() -> [String: (chinese: String, ipa: String)] {
+        guard let path = dataPath(name: "glossary-en"),
+              let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
+              data.count >= 32,
+              String(data: data[0..<8], encoding: .ascii) == "QINGJIAN" else { return [:] }
+
+        func u16(_ offset: Int) -> Int? {
+            guard offset >= 0, offset + 2 <= data.count else { return nil }
+            return Int(data[offset]) | (Int(data[offset + 1]) << 8)
+        }
+        func u32(_ offset: Int) -> Int? {
+            guard offset >= 0, offset + 4 <= data.count else { return nil }
+            return (0..<4).reduce(0) { $0 | (Int(data[offset + $1]) << ($1 * 8)) }
+        }
+        func u64(_ offset: Int) -> Int? {
+            guard offset >= 0, offset + 8 <= data.count else { return nil }
+            return (0..<8).reduce(0) { $0 | (Int(data[offset + $1]) << ($1 * 8)) }
+        }
+
+        guard u16(8) == 1, u16(10) == 3, let sectionCount = u32(12) else { return [:] }
+        var sections: [String: Range<Int>] = [:]
+        for index in 0..<sectionCount {
+            let record = 32 + index * 24
+            guard record + 24 <= data.count,
+                  let offset = u64(record + 8), let length = u64(record + 16),
+                  offset >= 0, length >= 0, offset + length <= data.count,
+                  let tag = String(data: data[record..<(record + 4)], encoding: .ascii) else { return [:] }
+            sections[tag] = offset..<(offset + length)
+        }
+        guard let textRange = sections["TEXT"], let entryRange = sections["ENTR"],
+              let senseRange = sections["SENS"], entryRange.count % 12 == 0,
+              senseRange.count % 20 == 0 else { return [:] }
+
+        func string(start: Int, length: Int) -> String? {
+            guard start >= 0, length >= 0, start + length <= textRange.count else { return nil }
+            return String(data: data[(textRange.lowerBound + start)..<(textRange.lowerBound + start + length)], encoding: .utf8)
+        }
+
+        let pronunciations = loadPronunciations()
+        // 同一个英文词常对应多个中文词（apple→檎/苹果），按中文词频选
+        // 最常用的那个，次选释义再扣分；只收纯字母英文词，短语和带
+        // 标点的释义打字时也命中不了，不进索引省内存。
+        let frequencies = loadChineseFrequencies()
+        var best: [String: (score: Double, chinese: String)] = [:]
+        for entry in stride(from: entryRange.lowerBound, to: entryRange.upperBound, by: 12) {
+            guard let wordStart = u32(entry), let senseStart = u32(entry + 4),
+                  let wordLength = u16(entry + 8), let senseCount = u16(entry + 10),
+                  let chinese = string(start: wordStart, length: wordLength),
+                  senseStart + senseCount <= senseRange.count / 20 else { continue }
+            let frequency = frequencies[Self.wordHash(chinese)] ?? 0
+            for number in 0..<senseCount {
+                let sense = senseRange.lowerBound + (senseStart + number) * 20
+                guard let textStart = u32(sense), let textLength = u16(sense + 12),
+                      let english = string(start: textStart, length: textLength) else { continue }
+                let key = english.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                guard key.count >= 2,
+                      key.allSatisfy({ $0.isASCII && $0.isLetter }) else { continue }
+                let score = log1p(Double(frequency)) - Double(number) * 1.5
+                if let current = best[key], current.score >= score { continue }
+                best[key] = (score, chinese)
+            }
+        }
+        var index: [String: (chinese: String, ipa: String)] = [:]
+        index.reserveCapacity(best.count)
+        for (key, value) in best {
+            index[key] = (value.chinese, pronunciations[key] ?? "")
+        }
+        return index
+    }
+
+    /// 音标表同为 `.qj` mmap：只取英文码与音标列，避免加载词典对象树。
+    private static func loadPronunciations() -> [String: String] {
+        guard let path = dataPath(name: "english-ipa"),
+              let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
+              data.count >= 32, String(data: data[0..<8], encoding: .ascii) == "QINGJIAN" else { return [:] }
+        func integer(_ offset: Int, bytes: Int) -> Int? {
+            guard offset >= 0, bytes > 0, bytes <= 8, offset + bytes <= data.count else { return nil }
+            return (0..<bytes).reduce(0) { $0 | (Int(data[offset + $1]) << ($1 * 8)) }
+        }
+        guard integer(8, bytes: 2) == 1, integer(10, bytes: 2) == 5,
+              let sectionCount = integer(12, bytes: 4) else { return [:] }
+        var textRange: Range<Int>?
+        var entriesRange: Range<Int>?
+        for index in 0..<sectionCount {
+            let record = 32 + index * 24
+            guard record + 24 <= data.count,
+                  let offset = integer(record + 8, bytes: 8),
+                  let length = integer(record + 16, bytes: 8),
+                  offset + length <= data.count,
+                  let tag = String(data: data[record..<(record + 4)], encoding: .ascii) else { return [:] }
+            if tag == "TEXT" { textRange = offset..<(offset + length) }
+            if tag == "ENTR" { entriesRange = offset..<(offset + length) }
+        }
+        guard let textRange, let entriesRange, entriesRange.count % 16 == 0 else { return [:] }
+        func string(_ start: Int, _ length: Int) -> String? {
+            guard start >= 0, length >= 0, start + length <= textRange.count else { return nil }
+            return String(data: data[(textRange.lowerBound + start)..<(textRange.lowerBound + start + length)], encoding: .utf8)
+        }
+        var result: [String: String] = [:]
+        for record in stride(from: entriesRange.lowerBound, to: entriesRange.upperBound, by: 16) {
+            guard let codeStart = integer(record, bytes: 4),
+                  let ipaStart = integer(record + 4, bytes: 4),
+                  let codeLength = integer(record + 12, bytes: 2),
+                  let ipaLength = integer(record + 14, bytes: 2),
+                  let code = string(codeStart, codeLength), let ipa = string(ipaStart, ipaLength) else { continue }
+            result[code.lowercased()] = ipa
+        }
+        return result
+    }
+
+
+    /// 中文词的 FNV-1a 哈希：词频表只存哈希到词频，省键盘扩展内存。
+    private static func wordHash(_ word: String) -> UInt64 {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in word.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 0x0000_0100_0000_01b3
+        }
+        return hash
+    }
+
+    /// 主词库 `dict.qj` 的中文词频（SLOT 节：文本偏移、词频、长度）。
+    /// 同词多音取最高词频。读不到就返回空表，反查退回先到先得。
+    private static func loadChineseFrequencies() -> [UInt64: UInt32] {
+        guard let path = dataPath(name: "dict"),
+              let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
+              data.count >= 32, String(data: data[0..<8], encoding: .ascii) == "QINGJIAN" else { return [:] }
+        func integer(_ offset: Int, bytes: Int) -> Int? {
+            guard offset >= 0, bytes > 0, bytes <= 8, offset + bytes <= data.count else { return nil }
+            return (0..<bytes).reduce(0) { $0 | (Int(data[offset + $1]) << ($1 * 8)) }
+        }
+        guard integer(8, bytes: 2) == 1, integer(10, bytes: 2) == 1,
+              let sectionCount = integer(12, bytes: 4) else { return [:] }
+        var textRange: Range<Int>?
+        var slotsRange: Range<Int>?
+        for index in 0..<sectionCount {
+            let record = 32 + index * 24
+            guard record + 24 <= data.count,
+                  let offset = integer(record + 8, bytes: 8),
+                  let length = integer(record + 16, bytes: 8),
+                  offset + length <= data.count,
+                  let tag = String(data: data[record..<(record + 4)], encoding: .ascii) else { return [:] }
+            if tag == "TEXT" { textRange = offset..<(offset + length) }
+            if tag == "SLOT" { slotsRange = offset..<(offset + length) }
+        }
+        guard let textRange, let slotsRange, slotsRange.count % 12 == 0 else { return [:] }
+        var result: [UInt64: UInt32] = [:]
+        result.reserveCapacity(slotsRange.count / 12)
+        for record in stride(from: slotsRange.lowerBound, to: slotsRange.upperBound, by: 12) {
+            guard let start = integer(record, bytes: 4),
+                  let frequency = integer(record + 4, bytes: 4),
+                  let length = integer(record + 8, bytes: 2),
+                  start + length <= textRange.count,
+                  let word = String(
+                    data: data[(textRange.lowerBound + start)..<(textRange.lowerBound + start + length)],
+                    encoding: .utf8) else { continue }
+            let hash = wordHash(word)
+            if UInt32(frequency) > (result[hash] ?? 0) {
+                result[hash] = UInt32(frequency)
+            }
+        }
+        return result
+    }
 
     struct LearningFootprint: Codable {
         var lookups = 0
