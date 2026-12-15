@@ -1541,6 +1541,59 @@ final class QingjianUITests: XCTestCase {
                        "缩写后不应误大写，实际 \(field.value ?? "")")
     }
 
+    /// 数字页直打的英文标点按系统键盘习惯转换为弯引号、破折号与省略号。
+    func testSmartPunctuationQuotesDashesEllipsis() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "say")
+        app.buttons["key_space"].tap()
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_22"].tap()
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "hi")
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_22"].tap()
+        app.buttons["key_mode"].tap()
+        app.buttons["key_space"].tap()
+        typeKeys(app, "don")
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_27"].tap()
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "t")
+        app.buttons["key_space"].tap()
+        typeKeys(app, "wait")
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_2d"].tap()
+        app.buttons["key_punct_2d"].tap()
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "go")
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_2e"].tap()
+        app.buttons["key_punct_2e"].tap()
+        app.buttons["key_punct_2e"].tap()
+        sleep(1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "smart-punctuation"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertEqual(field.value as? String ?? "", "say “hi” don’t wait—go…",
+                       "数字页直打应转换智能标点，实际 \(field.value ?? "")")
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {
@@ -1741,7 +1794,13 @@ final class QingjianUITests: XCTestCase {
 
         // 粘贴 TSV 导入：一好行、一坏行、一注释
         let importWord = "导入页\(stamp)"
-        for _ in 0..<6 where !app.buttons["personalImportPasteButton"].exists { app.swipeUp() }
+        // 搜索框还聚焦、键盘盖着下半屏，app.swipeUp 滚不动 Form；
+        // 在键盘上方的列表区坐标拖动滚动（条目逐轮累积，次数留足）。
+        for _ in 0..<16 where !app.buttons["personalImportPasteButton"].exists {
+            let dragStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+            dragStart.press(forDuration: 0.05, thenDragTo: dragEnd)
+        }
         let pasteButton = app.buttons["personalImportPasteButton"]
         XCTAssertTrue(pasteButton.waitForExistence(timeout: 5), "粘贴导入按钮没出现")
         pasteButton.tap()
@@ -1758,7 +1817,11 @@ final class QingjianUITests: XCTestCase {
                       "导入应对账报新增/坏行/总行数，实际 \(message.label)")
 
         // 导入的词条可搜到，并能从编辑页删除
-        for _ in 0..<6 where !search.exists { app.swipeDown() }
+        for _ in 0..<16 where !search.exists {
+            let dragStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+            let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            dragStart.press(forDuration: 0.05, thenDragTo: dragEnd)
+        }
         search.tap()
         search.typeText(importWord)
         let imported = app.buttons["manageEntry_\(importWord)"]

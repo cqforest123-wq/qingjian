@@ -881,7 +881,7 @@ final class KeyboardViewController: UIInputViewController {
         let row = makeRowStack()
         for k in keys {
             row.addArrangedSubview(makeKeyButton(title: k, id: Self.directKeyId(k), popup: true) { [weak self] in
-                self?.textDocumentProxy.insertText(k)
+                self?.tapDirectKey(k)
             })
         }
         return row
@@ -897,7 +897,7 @@ final class KeyboardViewController: UIInputViewController {
         row.addArrangedSubview(page)
         for k in puncts {
             row.addArrangedSubview(makeKeyButton(title: k, id: Self.directKeyId(k), popup: true) { [weak self] in
-                self?.textDocumentProxy.insertText(k)
+                self?.tapDirectKey(k)
             })
         }
         row.addArrangedSubview(makeBackspaceButton())
@@ -1610,6 +1610,71 @@ final class KeyboardViewController: UIInputViewController {
         }
         hideCommitStrip()
         if engine.push(ch) { updateUI() }
+    }
+
+    /// 数字页直打键统一处理上屏副作用与智能标点；符号目录等明确选符号的入口不经过这里。
+    private func tapDirectKey(_ key: String) {
+        lastSpaceTap = nil
+        hideCommitStrip()
+        guard !engine.isComposing else {
+            textDocumentProxy.insertText(key)
+            return
+        }
+
+        let before = textDocumentProxy.documentContextBeforeInput
+        let previous = before?.last
+        switch key {
+        case "\"":
+            // 第三方键盘读不到系统智能标点设置；宿主未声明或声明默认/开启时按开启处理。
+            guard textDocumentProxy.smartQuotesType != .no else {
+                textDocumentProxy.insertText(key)
+                return
+            }
+            let opening = previous.map(isOpeningQuoteContext) ?? true
+            textDocumentProxy.insertText(opening ? "“" : "”")
+        case "'":
+            guard textDocumentProxy.smartQuotesType != .no else {
+                textDocumentProxy.insertText(key)
+                return
+            }
+            if let previous, previous.isLetter || previous.isNumber {
+                textDocumentProxy.insertText("’")
+            } else if previous == nil || previous.map(isOpeningSingleQuoteContext) == true {
+                textDocumentProxy.insertText("‘")
+            } else {
+                textDocumentProxy.insertText("’")
+            }
+        case "-":
+            // 第三方键盘读不到系统智能标点设置；宿主未声明或声明默认/开启时按开启处理。
+            if textDocumentProxy.smartDashesType != .no,
+               let before, before.hasSuffix("-"),
+               before.dropLast().last.map({ $0 != "-" && $0 != "—" && $0 != "–" }) ?? true {
+                textDocumentProxy.deleteBackward()
+                textDocumentProxy.insertText("—")
+            } else {
+                textDocumentProxy.insertText(key)
+            }
+        case ".":
+            if let before, before.hasSuffix(".."),
+               before.dropLast(2).last.map({ $0 != "." && $0 != "…" }) ?? true {
+                textDocumentProxy.deleteBackward()
+                textDocumentProxy.deleteBackward()
+                textDocumentProxy.insertText("…")
+            } else {
+                textDocumentProxy.insertText(key)
+            }
+        default:
+            textDocumentProxy.insertText(key)
+        }
+    }
+
+    private func isOpeningQuoteContext(_ character: Character) -> Bool {
+        character.isWhitespace
+            || "([{“‘—–/".contains(character)
+    }
+
+    private func isOpeningSingleQuoteContext(_ character: Character) -> Bool {
+        character.isWhitespace || "([{“‘".contains(character)
     }
 
     private func tapBackspace() {
