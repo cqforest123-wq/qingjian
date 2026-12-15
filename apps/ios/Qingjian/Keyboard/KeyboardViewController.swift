@@ -600,7 +600,7 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
         hideIdleStrip()
-        let key = "\(match.english.lowercased()):\(match.chinese)"
+        let key = "\(match.typedForm.lowercased()):\(match.english.lowercased()):\(match.chinese)"
         if reverseStripKey == key, reverseStrip?.superview === container { return }
         hideReverseStrip()
         let strip = UIView()
@@ -628,8 +628,11 @@ final class KeyboardViewController: UIInputViewController {
             row.bottomAnchor.constraint(equalTo: strip.bottomAnchor),
         ])
         let label = UIButton(type: .system)
+        let displayedEnglish = match.typedForm.lowercased() == match.english.lowercased()
+            ? match.english
+            : "\(match.typedForm) → \(match.english)"
         let title = NSMutableAttributedString(
-            string: "\(match.english)  ",
+            string: "\(displayedEnglish)  ",
             attributes: [.foregroundColor: UIColor.systemBlue, .font: UIFont.systemFont(ofSize: 17, weight: .medium)])
         title.append(NSAttributedString(
             string: match.chinese,
@@ -642,13 +645,13 @@ final class KeyboardViewController: UIInputViewController {
         label.setAttributedTitle(title, for: .normal)
         label.contentHorizontalAlignment = .leading
         label.accessibilityIdentifier = "reverseLookupLabel"
-        label.accessibilityLabel = "\(match.english)，\(match.chinese)，点按替换为中文"
+        label.accessibilityLabel = "\(displayedEnglish)，\(match.chinese)，点按替换为中文"
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.addAction(UIAction { [weak self] _ in
             guard let self,
                   let before = self.textDocumentProxy.documentContextBeforeInput else { return }
-            let current = String(before.reversed().prefix(while: { $0.isASCII && $0.isLetter }))
-            guard current.lowercased() == match.english.lowercased() else { return }
+            let current = String(before.reversed().prefix(while: { $0.isASCII && $0.isLetter }).reversed())
+            guard current.lowercased() == match.typedForm.lowercased() else { return }
             for _ in current { self.textDocumentProxy.deleteBackward() }
             self.textDocumentProxy.insertText(match.chinese)
             self.hideReverseStrip()

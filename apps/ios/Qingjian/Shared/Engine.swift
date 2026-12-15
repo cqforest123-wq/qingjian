@@ -22,6 +22,7 @@ final class QingjianEngine {
     private var reverseGlossaryCache: [String: (chinese: String, ipa: String)]?
 
     struct ReverseGlossaryMatch {
+        var typedForm: String
         var english: String
         var chinese: String
         var ipa: String
@@ -34,8 +35,71 @@ final class QingjianEngine {
         if reverseGlossaryCache == nil {
             reverseGlossaryCache = Self.loadReverseGlossary()
         }
-        guard let value = reverseGlossaryCache?[key] else { return nil }
-        return ReverseGlossaryMatch(english: english, chinese: value.chinese, ipa: value.ipa)
+        let matchedKey: String
+        if reverseGlossaryCache?[key] != nil {
+            matchedKey = key
+        } else {
+            guard let candidate = Self.reverseGlossaryCandidates(for: key)
+                .first(where: { reverseGlossaryCache?[$0] != nil }) else { return nil }
+            matchedKey = candidate
+        }
+        guard let value = reverseGlossaryCache?[matchedKey] else { return nil }
+        return ReverseGlossaryMatch(
+            typedForm: english, english: matchedKey, chinese: value.chinese, ipa: value.ipa)
+    }
+
+    private static func reverseGlossaryCandidates(for word: String) -> [String] {
+        var candidates: [String] = []
+
+        func add(_ candidate: String) {
+            guard candidate.count >= 2,
+                  candidate.allSatisfy({ $0.isASCII && $0.isLetter }),
+                  !candidates.contains(candidate) else { return }
+            candidates.append(candidate)
+        }
+
+        func addRemovingDoubleEnding(_ stem: String) {
+            add(stem)
+            guard let last = stem.last, stem.count >= 2,
+                  stem.dropLast().last == last else { return }
+            add(String(stem.dropLast()))
+        }
+
+        if word.hasSuffix("ies"), word.count > 3 {
+            add(String(word.dropLast(3)) + "y")
+        }
+        if word.hasSuffix("ied"), word.count > 3 {
+            add(String(word.dropLast(3)) + "y")
+        }
+        if word.hasSuffix("ing"), word.count > 3 {
+            let stem = String(word.dropLast(3))
+            add(stem)
+            add(stem + "e")
+            addRemovingDoubleEnding(stem)
+        }
+        if word.hasSuffix("ed"), word.count > 2 {
+            let stem = String(word.dropLast(2))
+            add(stem)
+            add(String(word.dropLast()))
+            addRemovingDoubleEnding(stem)
+        }
+        if word.hasSuffix("es"), word.count > 2,
+           ["s", "x", "z", "ch", "sh"].contains(where: { word.dropLast(2).hasSuffix($0) }) {
+            add(String(word.dropLast(2)))
+        }
+        if word.hasSuffix("s"), word.count > 2,
+           !["ss", "us", "is"].contains(where: { word.hasSuffix($0) }) {
+            add(String(word.dropLast()))
+        }
+        for suffix in ["er", "est"] where word.hasSuffix(suffix) && word.count > suffix.count + 1 {
+            let stem = String(word.dropLast(suffix.count))
+            add(stem)
+            add(String(word.dropLast(suffix == "er" ? 1 : 2)))
+            if let last = stem.last, stem.count >= 2, stem.dropLast().last == last {
+                add(String(stem.dropLast()))
+            }
+        }
+        return candidates
     }
 
     private static func loadReverseGlossary() -> [String: (chinese: String, ipa: String)] {
