@@ -1713,7 +1713,7 @@ final class KeyboardViewController: UIInputViewController {
             textDocumentProxy.deleteBackward()
             if mode == .english {
                 textDocumentProxy.insertText(". ")
-                if shift == .off {
+                if shift == .off, textDocumentProxy.autocapitalizationType != .none {
                     shift = .on
                     rebuildRows()
                 }
@@ -1726,6 +1726,52 @@ final class KeyboardViewController: UIInputViewController {
         lastSpaceTap = now
         hideCommitStrip()
         textDocumentProxy.insertText(" ")
+        applyAutoCapitalizationAfterBoundary()
+    }
+
+    /// 句首自动大写（系统键盘式）：英文模式手动打完句末标点
+    /// （. ! ? …，可带收尾引号/括号）再按空格，下一句首字母自动大写，
+    /// 不用自己够 Shift；换行后同理。读宿主输入框声明的
+    /// autocapitalizationType：声明不自动大写（.none，如密码/代码框）
+    /// 就不抢，声明每词大写（.words）则每个空格后都大写，
+    /// 声明全大写（.allCharacters）则锁定大写。
+    /// 缩写（e.g. / i.e. / U.S. 这类单字母加点连写）不误大写下一词。
+    /// 只在空格/换行上屏这一刻判定，用户随后手动关 Shift 不会被立刻顶回去。
+    private func applyAutoCapitalizationAfterBoundary() {
+        guard mode == .english, shift == .off else { return }
+        // 宿主没声明时按系统默认的句首大写处理。
+        switch textDocumentProxy.autocapitalizationType ?? .sentences {
+        case .none:
+            return
+        case .allCharacters:
+            shift = .caps
+        case .words:
+            shift = .on
+        case .sentences:
+            guard let before = textDocumentProxy.documentContextBeforeInput else { return }
+            if before.hasSuffix("\n") {
+                shift = .on
+                break
+            }
+            var core = before
+            while let last = core.last, last == " " || last == "\t" {
+                core.removeLast()
+            }
+            while let last = core.last, "\"'\u{201D}\u{2019})]}".contains(last) {
+                core.removeLast()
+            }
+            guard let end = core.last, ".!?\u{2026}".contains(end) else { return }
+            // 缩写守卫：e.g. / U.S. 结尾是「.字母.」，后面还是同一句。
+            let chars = Array(core)
+            if end == ".", chars.count >= 3,
+               chars[chars.count - 2].isLetter, chars[chars.count - 3] == "." {
+                return
+            }
+            shift = .on
+        @unknown default:
+            return
+        }
+        rebuildRows()
     }
 
     private func tapReturn() {
@@ -1736,6 +1782,7 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
         textDocumentProxy.insertText("\n")
+        applyAutoCapitalizationAfterBoundary()
     }
 
     // MARK: - 刷新

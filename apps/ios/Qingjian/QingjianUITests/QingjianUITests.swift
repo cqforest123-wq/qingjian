@@ -1377,7 +1377,7 @@ final class QingjianUITests: XCTestCase {
         let enableProgress = enableKeyboardInSettings()
         XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
         app.activate()
-        let field = app.textFields["debugField"]
+        let field = app.textFields["debugSentenceField"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
         field.tap()
         XCTAssertTrue(
@@ -1396,14 +1396,17 @@ final class QingjianUITests: XCTestCase {
         shot.name = "double-space-period"
         shot.lifetime = .keepAlways
         add(shot)
-        // 切回中文：上屏你好后双击空格出中文句号
+        // 切回中文（普通调试框）：上屏你好后双击空格出中文句号
+        let zhField = app.textFields["debugField"]
+        zhField.tap()
+        sleep(1)
         app.buttons["key_mode"].tap()
         typeKeys(app, "nihao")
         XCTAssertEqual(app.buttons["candidate_0"].label, "你好")
         app.buttons["candidate_0"].tap()
         app.buttons["key_space"].doubleTap()
         sleep(1)
-        let value = field.value as? String ?? ""
+        let value = zhField.value as? String ?? ""
         XCTAssertTrue(value.hasSuffix("你好。"),
                       "中文双击空格应出「。」，实际 \(value)")
     }
@@ -1485,6 +1488,57 @@ final class QingjianUITests: XCTestCase {
         field.tap()
         sleep(1)
         XCTAssertEqual(ret.label, "换行", "切回普通框回车键应恢复「换行」，实际 \(ret.label)")
+    }
+
+    /// 句首自动大写（系统键盘式）：英文手动打句号再按空格，
+    /// 下一句首字母自动大写；e.g. 缩写后面的词不误大写。
+    func testAutoCapitalizationAfterSentencePunctuation() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugSentenceField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "hello")
+        // 数字页手动打句号，回英文页按空格：下一句应自动大写
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_2e"].tap()
+        app.buttons["key_mode"].tap()
+        app.buttons["key_space"].tap()
+        sleep(1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "auto-capitalization"
+        shot.lifetime = .keepAlways
+        add(shot)
+        typeKeys(app, "world")
+        sleep(1)
+        XCTAssertEqual(field.value as? String ?? "", "hello. World",
+                       "手动句号加空格后下一句应自动大写，实际 \(field.value ?? "")")
+        // 缩写 e.g. 后面的词保持小写
+        app.buttons["key_space"].tap()
+        typeKeys(app, "e")
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_2e"].tap()
+        app.buttons["key_mode"].tap()
+        typeKeys(app, "g")
+        app.buttons["key_123"].tap()
+        app.buttons["key_punct_2e"].tap()
+        app.buttons["key_mode"].tap()
+        app.buttons["key_space"].tap()
+        typeKeys(app, "this")
+        sleep(1)
+        XCTAssertEqual(field.value as? String ?? "", "hello. World e.g. this",
+                       "缩写后不应误大写，实际 \(field.value ?? "")")
     }
 
     private func switchToQingjian(app: XCUIApplication) {

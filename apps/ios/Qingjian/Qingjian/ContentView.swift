@@ -11,6 +11,7 @@ struct ContentView: View {
     #endif
     @State private var text = ""
     @State private var debugSearchText = ""
+    @State private var debugSentenceText = ""
     @State private var selfTest = ""
     @State private var engineTest = ""
     @State private var learnInfo = ""
@@ -104,6 +105,10 @@ struct ContentView: View {
                     TextField("点这里，用青简键盘打字", text: $text)
                         .accessibilityIdentifier("debugField")
                         .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("点这里，句首应自动大写", text: $debugSentenceText)
+                        .accessibilityIdentifier("debugSentenceField")
+                        .textInputAutocapitalization(.sentences)
                         .autocorrectionDisabled()
                     Text("当前内容：\(text)")
                         .accessibilityIdentifier("debugText")
