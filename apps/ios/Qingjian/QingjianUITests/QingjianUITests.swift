@@ -438,6 +438,41 @@ final class QingjianUITests: XCTestCase {
         XCTAssertFalse(app.buttons["key_n"].exists, "切走后青简的键应消失")
     }
 
+    func testKeyboardLearningStripsCanSpeakEnglish() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5)
+                      || app.buttons["key_n"].waitForExistence(timeout: 5), "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        let idleSpeak = app.buttons["idleSpeak"]
+        XCTAssertTrue(idleSpeak.waitForExistence(timeout: 5), "空闲复习条应有朗读按钮")
+        XCTAssertTrue(idleSpeak.isHittable, "空闲复习条朗读按钮应可点击")
+        XCTAssertTrue(idleSpeak.label.contains("朗读"), "无障碍标签应说明朗读词语")
+        idleSpeak.tap()
+        XCTAssertTrue(idleSpeak.exists, "点击朗读不应收起复习条")
+
+        typeKeys(app, "nihao")
+        let candidate = app.buttons["candidate_0"]
+        XCTAssertTrue(candidate.waitForExistence(timeout: 5), "敲 nihao 后没出候选")
+        candidate.tap()
+        let commitSpeak = app.buttons["commitSpeak"]
+        XCTAssertTrue(commitSpeak.waitForExistence(timeout: 5), "上屏后学习条应有朗读按钮")
+        XCTAssertTrue(commitSpeak.isHittable, "学习条朗读按钮应可点击")
+        XCTAssertTrue(commitSpeak.label.contains("hello"), "无障碍标签应包含英文词")
+        commitSpeak.tap()
+        XCTAssertTrue(app.otherElements["commitStrip"].exists,
+                      "点击朗读不应收起上屏学习条")
+    }
+
     /// P2：整句 + 简拼 + 纠错 + 光标 caret，都在真键盘上走一遍。
     func testP2SentenceJianpinCorrection() throws {
         let app = XCUIApplication()

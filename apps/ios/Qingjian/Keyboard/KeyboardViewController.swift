@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 
 /// 青简键盘：拼音组句 + 候选译词（显示英文、点译词上屏英文），
@@ -45,6 +46,7 @@ final class KeyboardViewController: UIInputViewController {
     /// 趁刚打完这个词再看一眼英文；继续打字或 3 秒后自动消失，不挡节奏。
     private var commitStrip: UIView?
     private var commitStripTimer: Timer?
+    private let speechSynthesizer = AVSpeechSynthesizer()
     /// 空闲复习条：没在组句时候选栏不空着，显示待复习生词
     /// （英文+音标先行、点一下看中文、认识/忘了直接推进复习），
     /// 没有到期词时显示每日一词。开始打字立刻让位给候选。
@@ -514,7 +516,12 @@ final class KeyboardViewController: UIInputViewController {
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.7
         label.accessibilityIdentifier = "commitStripLabel"
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         row.addArrangedSubview(label)
+        if !sense.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            row.addArrangedSubview(makeSpeakButton(
+                word: sense.text, identifier: "commitSpeak"))
+        }
         let star = UIButton(type: .system)
         let collected = engine.wordbookContains(chinese: word, english: sense.text)
         star.setTitle(collected ? "★已收藏" : "☆收藏", for: .normal)
@@ -594,6 +601,7 @@ final class KeyboardViewController: UIInputViewController {
             idleStripKey = key
             idleStrip = makeIdleStrip(
                 container: container,
+                english: entry.english,
                 title: idleRevealed
                     ? "\(label) · \(entry.english) \(entry.ipa) = \(entry.chinese)"
                     : "\(label) · \(entry.english) \(entry.ipa) · 点我看中文",
@@ -626,12 +634,13 @@ final class KeyboardViewController: UIInputViewController {
         idleStripKey = key
         idleStrip = makeIdleStrip(
             container: container,
-            title: "每日一词 · \(word.chinese)  \(word.english) \(word.ipa)",
+            english: word.english,
+            title: "每日一词 · \(word.english)  \(word.chinese) \(word.ipa)",
             mainAction: nil, review: nil)
     }
 
     private func makeIdleStrip(
-        container: UIView, title: String,
+        container: UIView, english: String, title: String,
         mainAction: (() -> Void)?, review: ((Bool) -> Void)?
     ) -> UIView {
         let strip = UIView()
@@ -672,7 +681,11 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             main.isUserInteractionEnabled = false
         }
+        main.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         row.addArrangedSubview(main)
+        if !english.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            row.addArrangedSubview(makeSpeakButton(word: english, identifier: "idleSpeak"))
+        }
         if let review {
             for (label, known, id) in [("认识", true, "idleKnown"), ("忘了", false, "idleForgot")] {
                 let b = UIButton(type: .system)
@@ -689,6 +702,28 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         return strip
+    }
+
+    private func makeSpeakButton(word: String, identifier: String) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setImage(UIImage(systemName: "speaker.wave.2"), for: .normal)
+        button.tintColor = palette.text
+        button.backgroundColor = palette.key
+        button.layer.cornerRadius = 5
+        button.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        button.accessibilityIdentifier = identifier
+        button.accessibilityLabel = "朗读 \(word)"
+        button.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.speechSynthesizer.stopSpeaking(at: .immediate)
+            let utterance = AVSpeechUtterance(string: word)
+            utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+            utterance.rate = 0.45
+            self.speechSynthesizer.speak(utterance)
+            if identifier == "commitSpeak" { self.restartCommitStripTimer() }
+        }, for: .touchUpInside)
+        return button
     }
 
     // MARK: - 长按候选：释义详情面板
