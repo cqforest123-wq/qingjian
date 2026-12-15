@@ -21,6 +21,34 @@ final class QingjianEngine {
     private(set) var examplesLoaded = false
     private var reverseGlossaryCache: [String: (chinese: String, ipa: String)]?
 
+    /// 常见缩略词的展开与简明释义；未知缩略词继续按原词典逻辑处理。
+    private static let contractions: [String: (english: String, chinese: String)] = [
+        "aren't": ("are not", "不是；没有"), "can't": ("cannot", "不能"),
+        "couldn't": ("could not", "不能；不可能"), "didn't": ("did not", "没有；不"),
+        "doesn't": ("does not", "不；没有"), "don't": ("do not", "不要；不"),
+        "hadn't": ("had not", "未曾；没有"), "hasn't": ("has not", "尚未；没有"),
+        "haven't": ("have not", "尚未；没有"), "he'd": ("he would", "他会；他将"),
+        "he'll": ("he will", "他将；他会"), "he's": ("he is", "他是；他正在"),
+        "i'd": ("I would", "我会；我将"), "i'll": ("I will", "我将；我会"),
+        "i'm": ("I am", "我是；我正在"), "i've": ("I have", "我已经；我有"),
+        "isn't": ("is not", "不是；没有"), "it'd": ("it would", "它会；它将"),
+        "it'll": ("it will", "它将；它会"), "it's": ("it is", "它是；它正在"),
+        "let's": ("let us", "让我们"), "mustn't": ("must not", "不许；不得"),
+        "shan't": ("shall not", "不应；不会"), "she'd": ("she would", "她会；她将"),
+        "she'll": ("she will", "她将；她会"), "she's": ("she is", "她是；她正在"),
+        "shouldn't": ("should not", "不应该"), "that's": ("that is", "那是；那正在"),
+        "there's": ("there is", "有；存在"), "they'd": ("they would", "他们会；他们将"),
+        "they'll": ("they will", "他们将；他们会"), "they're": ("they are", "他们是；他们正在"),
+        "they've": ("they have", "他们已经；他们有"), "wasn't": ("was not", "不是；没有"),
+        "we'd": ("we would", "我们会；我们将"), "we'll": ("we will", "我们将；我们会"),
+        "we're": ("we are", "我们是；我们正在"), "we've": ("we have", "我们已经；我们有"),
+        "weren't": ("were not", "不是；没有"), "what's": ("what is", "是什么；怎么了"),
+        "who's": ("who is", "是谁"), "won't": ("will not", "不会；不愿"),
+        "wouldn't": ("would not", "不会；不愿"), "you're": ("you are", "你是；你正在"),
+        "you'd": ("you would", "你会；你将"), "you'll": ("you will", "你将；你会"),
+        "you've": ("you have", "你已经；你有"),
+    ]
+
     struct ReverseGlossaryMatch {
         var typedForm: String
         var english: String
@@ -31,6 +59,18 @@ final class QingjianEngine {
     /// 从只读 `.qj` 释义表建立英文释义到中文词条的精确索引，首次请求后复用。
     func reverseGlossaryMatch(for english: String) -> ReverseGlossaryMatch? {
         let typedKey = english.lowercased()
+        let contractionKey = typedKey.replacingOccurrences(of: "’", with: "'")
+        if let contraction = Self.contractions[contractionKey] {
+            let expandedKey = contraction.english.lowercased()
+            if reverseGlossaryCache == nil { reverseGlossaryCache = Self.loadReverseGlossary() }
+            let ipaKey = expandedKey.split(separator: " ").first.map(String.init) ?? expandedKey
+            let ipa = reverseGlossaryCache?[expandedKey]?.ipa
+                ?? reverseGlossaryCache?[ipaKey]?.ipa
+                ?? reverseGlossaryCache?[contractionKey]?.ipa ?? ""
+            return ReverseGlossaryMatch(
+                typedForm: english, english: contraction.english,
+                chinese: contraction.chinese, ipa: ipa)
+        }
         let key: String
         if typedKey.hasSuffix("'s") || typedKey.hasSuffix("’s") {
             key = String(typedKey.dropLast(2))

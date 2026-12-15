@@ -608,7 +608,16 @@ final class KeyboardViewController: UIInputViewController {
                 return String(chars[(start + 1)...])
             }
         }
-        return String(chars.reversed().prefix(while: letters).reversed())
+        // 缩略词与所有格都以撇号连接，作为一个完整输入段提取；其它标点仍截断。
+        var start = chars.count - 1
+        while start >= 0 {
+            let character = chars[start]
+            guard letters(character) || character == "'" || character == "’" else { break }
+            start -= 1
+        }
+        let segment = Array(chars[(start + 1)...])
+        let trimmed = segment.drop(while: { $0 == "'" || $0 == "’" })
+        return String(trimmed)
     }
 
     /// 英文光标前连续字母命中词典时显示反查；点中文将当前英文词替换上屏。
