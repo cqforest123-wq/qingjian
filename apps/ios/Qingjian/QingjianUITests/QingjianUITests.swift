@@ -1494,6 +1494,51 @@ final class QingjianUITests: XCTestCase {
         XCTAssertEqual(afterUpperA, "éÀ", "点选大写 À 后输入框应为 éÀ，实际值：\(afterUpperA)")
     }
 
+    /// 长按退格加速，并在英文词尾进入整词删除。
+    func testLongPressBackspaceAcceleratesAndDeletesWords() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+
+        let words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet", "kilo", "lima", "mike", "november"]
+        for (index, word) in words.enumerated() {
+            if index > 0 { app.buttons["key_space"].tap() }
+            typeKeys(app, word)
+        }
+        let original = (field.value as? String ?? "").lowercased()
+        app.buttons["backspace"].press(forDuration: 3.0)
+        var remaining = (field.value as? String ?? "").lowercased()
+        // 全删光时输入框 value 回到占位文案，按空串算。
+        if remaining == "点这里，用青简键盘打字" { remaining = "" }
+        let remainingWords = remaining.split(separator: " ").map(String.init)
+        let isWholeWordPrefix = remainingWords == Array(words.prefix(remainingWords.count))
+        let deletedCharacters = original.count - remaining.count
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "backspace-word-delete"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        XCTAssertTrue(isWholeWordPrefix,
+                      "长按后剩余内容应为原文的整词前缀，实际剩余：\(remaining)，原文：\(original)")
+        XCTAssertLessThanOrEqual(deletedCharacters, original.count,
+                                 "删除量不能超过原文长度，实际删除 \(deletedCharacters) 字符，剩余：\(remaining)")
+        XCTAssertGreaterThanOrEqual(deletedCharacters, 22,
+                                    "长按 3.0 秒应明显快于旧固定速率，实际删除 \(deletedCharacters) 字符，剩余：\(remaining)")
+    }
+
     /// 回车键随输入框类型变字：普通框「换行」，搜索框「搜索」（蓝底），
     /// 切回普通框恢复「换行」，和系统键盘一样。
     func testReturnKeyFollowsFieldType() throws {

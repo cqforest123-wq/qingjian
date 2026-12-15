@@ -29,6 +29,7 @@ final class KeyboardViewController: UIInputViewController {
     private var firstIpaCache: (word: String, gloss: String, ipa: String)?
     private var preeditLabel: UILabel!
     private var backspaceTimer: Timer?
+    private var backspaceStartedAt: Date?
     private var didLongPressBackspace = false
     private var didLongPressAccent = false
     /// 空格拖动移光标（系统键盘式触控板）：已应用的字符位移与松手后
@@ -111,6 +112,8 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        stopBackspaceTimer()
+        didLongPressBackspace = false
         engine.flush()
         engine.reportExtensionDiagnostics()
         hideGlossDetail()
@@ -140,6 +143,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func rebuildRows() {
+        stopBackspaceTimer()
+        didLongPressBackspace = false
         hideKeyPopup()
         hideAccentVariantPanel()
         hideIdleStrip()
@@ -1668,17 +1673,95 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func backspaceLongPress(_ g: UILongPressGestureRecognizer) {
         switch g.state {
         case .began:
+            stopBackspaceTimer()
             didLongPressBackspace = true
+            backspaceStartedAt = Date()
             deleteSyllable()
-            backspaceTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
-                self?.deleteSyllable()
-            }
-        case .ended, .cancelled, .failed:
-            backspaceTimer?.invalidate()
-            backspaceTimer = nil
+            scheduleBackspaceRepeat(after: 0.15)
+        case .ended:
+            stopBackspaceTimer()
+        case .cancelled, .failed:
+            stopBackspaceTimer()
+            didLongPressBackspace = false
         default:
             break
         }
+    }
+
+    private func scheduleBackspaceRepeat(after interval: TimeInterval) {
+        backspaceTimer?.invalidate()
+        backspaceTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
+            guard let self, let startedAt = self.backspaceStartedAt else { return }
+            self.backspaceTimer = nil
+            self.deleteDuringLongPress(elapsed: Date().timeIntervalSince(startedAt))
+            self.scheduleBackspaceRepeat(after: self.backspaceRepeatInterval(
+                elapsed: Date().timeIntervalSince(startedAt)))
+        }
+    }
+
+    private func stopBackspaceTimer() {
+        backspaceTimer?.invalidate()
+        backspaceTimer = nil
+        backspaceStartedAt = nil
+    }
+
+    private func backspaceRepeatInterval(elapsed: TimeInterval) -> TimeInterval {
+        // 整词阶段一词一顿：间隔放回约 0.16 秒，避免 0.05 秒一词把整段一口删光。
+        if elapsed >= 1.8 { return 0.16 }
+        if elapsed >= 1.2 { return 0.05 }
+        if elapsed >= 0.6 { return 0.09 }
+        return 0.15
+    }
+
+    private func deleteDuringLongPress(elapsed: TimeInterval) {
+        guard elapsed >= 1.8, !(mode == .chinese && engine.isComposing),
+              let count = asciiWordDeletionCount(before: textDocumentProxy.documentContextBeforeInput) else {
+            deleteSyllable()
+            return
+        }
+        for _ in 0..<count { textDocumentProxy.deleteBackward() }
+    }
+
+    /// 只把光标前连续的 ASCII 字母/数字当作词；词内撇号须夹在字母/数字之间。
+    /// 词后标点不属于词，会先由逐字退格删掉；词前空白随词一起删。
+    private func asciiWordDeletionCount(before context: String?) -> Int? {
+        guard let context else { return nil }
+        let characters = Array(context)
+        guard let last = characters.last, isASCIIWordCharacter(last) else { return nil }
+
+        var start = characters.count
+        while start > 0 {
+            let character = characters[start - 1]
+            if isASCIIWordCharacter(character) {
+                start -= 1
+            } else if isApostrophe(character), start >= 2,
+                      isASCIIWordCharacter(characters[start - 2]) {
+                start -= 1
+            } else {
+                break
+            }
+        }
+        guard start < characters.count else { return nil }
+        let word = characters[start...]
+        guard let first = word.first, isASCIIWordCharacter(first) else { return nil }
+        var deletionStart = start
+        if deletionStart > 0, characters[deletionStart - 1].isWhitespace {
+            deletionStart -= 1
+        }
+        return characters.count - deletionStart
+    }
+
+    private func isASCIIWordCharacter(_ character: Character) -> Bool {
+        character.unicodeScalars.count == 1
+            && character.unicodeScalars.first.map {
+                (0x41...0x5A).contains($0.value)
+                    || (0x61...0x7A).contains($0.value)
+                    || (0x30...0x39).contains($0.value)
+            } == true
+    }
+
+    private func isApostrophe(_ character: Character) -> Bool {
+        character == "'" || character == "’"
     }
 
     private func deleteSyllable() {
