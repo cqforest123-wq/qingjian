@@ -554,7 +554,7 @@ struct ContentView: View {
                 keyboardSpacing = settings.spacing
                 keyboardLayout = settings.layout
                 #if DEBUG
-                // UI 测试种子：一条到期一条未到期，验复习队列（Release 不带）
+                // UI 测试种子：清空模拟器生词本并写入三条隔离记录（Release 不带）
                 if ProcessInfo.processInfo.environment["QINGJIAN_SEED_REVIEW"] == "1",
                    !Self.didSeedReview {
                     Self.didSeedReview = true

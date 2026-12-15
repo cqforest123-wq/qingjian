@@ -397,6 +397,8 @@ final class QingjianUITests: XCTestCase {
         let app = XCUIApplication()
         // 先杀掉上一个测试留下的 App 进程：调试框内容与组句状态不跨测试残留
         app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launchEnvironment["QINGJIAN_SEED_LEARNING"] = "1"
         app.launch()
         // 先确认 App 进程内引擎是好的，再去验真键盘
         let selfTestButton = app.buttons["selfTestButton"]
@@ -1296,6 +1298,7 @@ final class QingjianUITests: XCTestCase {
         XCUIDevice.shared.appearance = .light
         let app = XCUIApplication()
         app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
         app.launch()
         let enableProgress = enableKeyboardInSettings()
         XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)

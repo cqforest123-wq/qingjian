@@ -1051,28 +1051,24 @@ final class QingjianEngine {
         return entries[i]
     }
 
-    /// UI 测试种子（仅 Debug 主 App 在环境变量开关下调用）：一条已到期、
-    /// 一条未到期，验证复习队列只收到期词。重复调用结果一致。
+    /// UI 测试种子（仅 Debug 主 App 在环境变量开关下调用）：清空模拟器生词本，
+    /// 再写入一条已到期、一条未到期和一条已掌握记录，隔离复习队列测试。
     func wordbookSeedReviewDemo(now: Date = Date()) {
-        var entries = wordbookEntries().filter {
-            !($0.chinese == "你好" && $0.english.lowercased() == "hello")
-                && !($0.chinese == "谢谢" && $0.english.lowercased() == "thank")
-                && !($0.chinese == "再见" && $0.english.lowercased() == "bye")
-        }
-        entries.append(WordbookEntry(
+        // 仅 Debug 测试种子会清空模拟器生词本；正式版本不会调用此方法。
+        let entries = [WordbookEntry(
             chinese: "你好", english: "hello", ipa: "/həˈloʊ/", pos: "int.",
             savedAt: now.addingTimeInterval(-2 * 86400),
-            reviewStage: 0, nextReviewAt: now.addingTimeInterval(-86400)))
-        entries.append(WordbookEntry(
+            reviewStage: 0, nextReviewAt: now.addingTimeInterval(-86400)),
+        WordbookEntry(
             chinese: "谢谢", english: "thank", ipa: "/θæŋk/", pos: "v.",
             savedAt: now, reviewStage: 0,
-            nextReviewAt: now.addingTimeInterval(86400)))
+            nextReviewAt: now.addingTimeInterval(86400)),
         // 已掌握且早已到期：不应进复习队列，统计单列对账。
-        entries.append(WordbookEntry(
+        WordbookEntry(
             chinese: "再见", english: "bye", ipa: "/baɪ/", pos: "int.",
             savedAt: now.addingTimeInterval(-30 * 86400),
             reviewStage: 3, nextReviewAt: now.addingTimeInterval(-86400),
-            mastered: true))
+            mastered: true)]
         _ = wordbookSave(entries)
     }
 
