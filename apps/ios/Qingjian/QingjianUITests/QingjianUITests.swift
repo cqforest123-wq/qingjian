@@ -1967,19 +1967,17 @@ final class QingjianUITests: XCTestCase {
         englishField.typeText(english)
         app.buttons["manageAddButton"].tap()
         let entry = app.buttons["manageEntry_\(word)"]
-        for _ in 0..<4 where !entry.exists { app.swipeUp() }
-        XCTAssertTrue(entry.waitForExistence(timeout: 5), "添加的词条应出现在管理页列表")
 
-        // 搜索过滤
+        // 条目逐轮累积、列表越来越长，新条目在底部够不着；
+        // 直接用搜索过滤定位，与列表长度无关。
         let search = app.textFields["personalSearchField"]
-        for _ in 0..<4 where !search.exists { app.swipeDown() }
         XCTAssertTrue(search.waitForExistence(timeout: 5), "搜索框没出现")
         search.tap()
         search.typeText(english)
-        XCTAssertTrue(entry.waitForExistence(timeout: 5), "搜英文应留下该词条")
-        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: english.count))
+        XCTAssertTrue(entry.waitForExistence(timeout: 5),
+                      "添加的词条应能搜到并出现在列表")
 
-        // 编辑：点条目改英文
+        // 编辑：搜索过滤下点条目改英文（不清搜索，改完仍匹配过滤）
         entry.tap()
         let editEnglish = app.textFields["editEnglishField"]
         XCTAssertTrue(editEnglish.waitForExistence(timeout: 5), "编辑页英文框没出现")
@@ -1990,10 +1988,9 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(entry.label.contains(english + "x"),
                       "编辑后的英文应显示，实际 \(entry.label)")
 
-        // 粘贴 TSV 导入：一好行、一坏行、一注释
+        // 粘贴 TSV 导入：一好行、一坏行、一注释（过滤下列表只剩一条，
+        // 导出导入节就在下方不远，坐标拖动滚动找按钮）
         let importWord = "导入页\(stamp)"
-        // 搜索框还聚焦、键盘盖着下半屏，app.swipeUp 滚不动 Form；
-        // 在键盘上方的列表区坐标拖动滚动（条目逐轮累积，次数留足）。
         for _ in 0..<16 where !app.buttons["personalImportPasteButton"].exists {
             let dragStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
             let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
@@ -2014,13 +2011,14 @@ final class QingjianUITests: XCTestCase {
                       && message.label.contains("共 3 行"),
                       "导入应对账报新增/坏行/总行数，实际 \(message.label)")
 
-        // 导入的词条可搜到，并能从编辑页删除
+        // 导入的词条可搜到，并能从编辑页删除（先回顶部清掉旧搜索词）
         for _ in 0..<16 where !search.exists {
             let dragStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
             let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
             dragStart.press(forDuration: 0.05, thenDragTo: dragEnd)
         }
         search.tap()
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: english.count))
         search.typeText(importWord)
         let imported = app.buttons["manageEntry_\(importWord)"]
         XCTAssertTrue(imported.waitForExistence(timeout: 5), "导入的词条应能搜到")
@@ -2141,6 +2139,53 @@ final class QingjianUITests: XCTestCase {
 
         typeKeys(app, "qzxv")
         XCTAssertFalse(reverse.exists, "没有词典释义的字母串不应显示反查条")
+    }
+
+    func testEnglishReverseLookupCollectTogglePreservesInput() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5)
+                      || app.buttons["key_n"].waitForExistence(timeout: 5))
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+
+        typeKeys(app, "apple")
+        let reverse = app.descendants(matching: .any)
+            .matching(identifier: "reverseLookupStrip").firstMatch
+        XCTAssertTrue(reverse.waitForExistence(timeout: 10), "apple 应显示英文反查条")
+        let collect = app.buttons["reverseLookupCollect"]
+        XCTAssertTrue(collect.waitForExistence(timeout: 5), "反查条应显示收藏按钮")
+
+        if collect.label.contains("★") {
+            collect.tap()
+            XCTAssertTrue(waitForLabel(collect, containing: "☆收藏"), "应先取消已有收藏")
+        }
+        collect.tap()
+        XCTAssertTrue(waitForLabel(collect, containing: "★已收藏"), "点按后应显示已收藏")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "reverse-lookup-collect"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertEqual(field.value as? String, "apple", "收藏不应替换输入文本")
+        XCTAssertTrue(reverse.exists, "收藏后反查条应保持显示")
+
+        collect.tap()
+        XCTAssertTrue(waitForLabel(collect, containing: "☆收藏"), "再次点按应取消收藏")
+        XCTAssertEqual(field.value as? String, "apple", "取消收藏不应改变输入文本")
+        XCTAssertTrue(reverse.exists, "取消收藏后反查条应保持显示")
+    }
+
+    private func waitForLabel(_ element: XCUIElement, containing text: String) -> Bool {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
     }
 
     @discardableResult

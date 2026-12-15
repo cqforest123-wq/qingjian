@@ -656,6 +656,29 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
         row.addArrangedSubview(label)
         row.addArrangedSubview(makeSpeakButton(word: match.english, identifier: "reverseLookupSpeak"))
+        let collect = UIButton(type: .system)
+        let collected = engine.wordbookContains(chinese: match.chinese, english: match.english)
+        collect.setTitle(collected ? "★已收藏" : "☆收藏", for: .normal)
+        collect.titleLabel?.font = .systemFont(ofSize: 14)
+        collect.backgroundColor = palette.key
+        collect.setTitleColor(palette.text, for: .normal)
+        collect.layer.cornerRadius = 5
+        collect.widthAnchor.constraint(equalToConstant: 76).isActive = true
+        collect.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        collect.accessibilityIdentifier = "reverseLookupCollect"
+        collect.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if self.engine.wordbookContains(chinese: match.chinese, english: match.english) {
+                self.engine.wordbookRemove(chinese: match.chinese, english: match.english)
+            } else {
+                self.engine.wordbookAdd(
+                    chinese: match.chinese, english: match.english,
+                    ipa: match.ipa, pos: "")
+            }
+            let now = self.engine.wordbookContains(chinese: match.chinese, english: match.english)
+            collect.setTitle(now ? "★已收藏" : "☆收藏", for: .normal)
+        }, for: .touchUpInside)
+        row.addArrangedSubview(collect)
         reverseStrip = strip
         reverseStripKey = key
     }
