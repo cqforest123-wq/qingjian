@@ -10,6 +10,7 @@ struct ContentView: View {
     private static var didSeedReview = false
     #endif
     @State private var text = ""
+    @State private var debugSearchText = ""
     @State private var selfTest = ""
     @State private var engineTest = ""
     @State private var learnInfo = ""
@@ -106,6 +107,11 @@ struct ContentView: View {
                         .autocorrectionDisabled()
                     Text("当前内容：\(text)")
                         .accessibilityIdentifier("debugText")
+                    TextField("点这里，回车键应变「搜索」", text: $debugSearchText)
+                        .accessibilityIdentifier("debugSearchField")
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
                 }
                 Section("自检") {
                     Button("运行自检") { runSelfTest() }
@@ -432,6 +438,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("wordbookSearchField")
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .submitLabel(.search)
                     ForEach(wordbookFiltered) { entry in
                         HStack {
                             Text(entry.chinese)
@@ -1123,6 +1130,7 @@ struct PersonalGlossaryView: View {
                     .accessibilityIdentifier("personalSearchField")
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .submitLabel(.search)
                 if entries.isEmpty {
                     Text("还没有个人词条，在上面添加，或从下面导入。")
                         .font(.footnote)

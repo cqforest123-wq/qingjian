@@ -57,6 +57,8 @@ final class KeyboardViewController: UIInputViewController {
     /// 按键放大预览：按下字母/数字/标点键时键上方浮出大字气泡，
     /// 和系统键盘一样，手指挡住键面也看得清按的是哪个，松手消失。
     private var keyPopup: UIView?
+    /// 回车键：文字随宿主输入框类型变（搜索/发送/完成…），系统键盘式。
+    private weak var returnButton: UIButton?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -96,6 +98,13 @@ final class KeyboardViewController: UIInputViewController {
         guard appearance.theme == .system,
               previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
         rebuildRows()
+    }
+
+    /// 宿主换了输入框（或同一框改了类型）时回车键文字跟着变，
+    /// 不用等键盘收起再弹。textDidChange 在焦点切换时也会回调。
+    override func textDidChange(_ textInput: UITextInput?) {
+        super.textDidChange(textInput)
+        updateReturnKey()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -1460,11 +1469,50 @@ final class KeyboardViewController: UIInputViewController {
         let ret = makeKeyButton(title: "换行", id: "key_return") { [weak self] in
             self?.tapReturn()
         }
-        ret.titleLabel?.font = .systemFont(ofSize: 16)
-        ret.backgroundColor = palette.functionKey
         ret.widthAnchor.constraint(equalToConstant: appearance.layout.returnWidth).isActive = true
+        returnButton = ret
+        applyReturnKeyStyle(ret)
         row.addArrangedSubview(ret)
         return row
+    }
+
+    /// 回车键文字与强调色照系统键盘：普通输入框是灰底「换行」，
+    /// 搜索/发送/前往/加入/路线/完成是蓝底白字，动作一眼看得出。
+    /// 读的是宿主输入框声明的 returnKeyType，键盘不猜。
+    private func returnKeySpec() -> (title: String, highlighted: Bool) {
+        switch textDocumentProxy.returnKeyType {
+        case .go: return ("前往", true)
+        case .google, .search, .yahoo: return ("搜索", true)
+        case .send: return ("发送", true)
+        case .join: return ("加入", true)
+        case .route: return ("路线", true)
+        case .done: return ("完成", true)
+        case .next: return ("下一项", false)
+        case .continue: return ("继续", false)
+        case .emergencyCall: return ("紧急呼叫", false)
+        default: return ("换行", false)
+        }
+    }
+
+    private func applyReturnKeyStyle(_ button: UIButton) {
+        let spec = returnKeySpec()
+        button.setTitle(spec.title, for: .normal)
+        button.accessibilityLabel = spec.title
+        button.titleLabel?.font = .systemFont(ofSize: 16, weight: spec.highlighted ? .semibold : .regular)
+        if spec.highlighted {
+            button.backgroundColor = UIColor(red: 0, green: 0.478, blue: 1, alpha: 1)
+            button.setTitleColor(.white, for: .normal)
+            button.tintColor = .white
+        } else {
+            button.backgroundColor = palette.functionKey
+            button.setTitleColor(palette.text, for: .normal)
+            button.tintColor = palette.text
+        }
+    }
+
+    private func updateReturnKey() {
+        guard let returnButton else { return }
+        applyReturnKeyStyle(returnButton)
     }
 
     // MARK: - 模式切换

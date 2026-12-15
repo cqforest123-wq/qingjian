@@ -1449,6 +1449,44 @@ final class QingjianUITests: XCTestCase {
         XCTAssertFalse(popup.exists, "松手后气泡应消失")
     }
 
+    /// 回车键随输入框类型变字：普通框「换行」，搜索框「搜索」（蓝底），
+    /// 切回普通框恢复「换行」，和系统键盘一样。
+    func testReturnKeyFollowsFieldType() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(scrollUntilHittable(field, in: app), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        let ret = app.buttons["key_return"]
+        XCTAssertTrue(ret.waitForExistence(timeout: 5), "回车键没找到")
+        XCTAssertEqual(ret.label, "换行", "普通输入框回车键应是「换行」，实际 \(ret.label)")
+
+        let searchField = app.textFields["debugSearchField"]
+        XCTAssertTrue(searchField.waitForExistence(timeout: 5), "调试搜索框没找到")
+        searchField.tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["key_n"].waitForExistence(timeout: 5), "切搜索框后键盘应在")
+        XCTAssertEqual(ret.label, "搜索", "搜索框回车键应变「搜索」，实际 \(ret.label)")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "return-key-search"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        field.tap()
+        sleep(1)
+        XCTAssertEqual(ret.label, "换行", "切回普通框回车键应恢复「换行」，实际 \(ret.label)")
+    }
+
     private func switchToQingjian(app: XCUIApplication) {
         var progress = ""
         for i in 0..<6 {
