@@ -1284,6 +1284,48 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(app.buttons["gloss_0"].label.contains("hello"))
     }
 
+    /// 英文模式也显示空闲学习条；进入数字页后候选栏恢复为空。
+    func testEnglishModeShowsIdleReviewStrip() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+
+        app.buttons["key_mode"].tap()
+        XCTAssertTrue(app.buttons["key_h"].waitForExistence(timeout: 5), "没有切到英文模式")
+        let idleStrip = app.otherElements["idleStrip"]
+        XCTAssertTrue(idleStrip.waitForExistence(timeout: 5), "英文模式空闲学习条没出现")
+        let main = app.buttons["idleStripMain"]
+        XCTAssertTrue(main.exists, "英文模式主学习条没出现")
+        XCTAssertFalse(main.label.isEmpty, "英文模式主学习条文字不应为空")
+        XCTAssertTrue(
+            main.label.contains("待复习") || main.label.contains("新生词")
+                || main.label.contains("每日一词"),
+            "应显示复习词或每日一词，实际：\(main.label)")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "english-idle-strip"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        app.buttons["key_123"].tap()
+        XCTAssertTrue(app.buttons["key_1"].waitForExistence(timeout: 5), "没有切到数字页")
+        XCTAssertTrue(
+            !idleStrip.exists || !idleStrip.isHittable,
+            "数字页不应显示空闲学习条")
+    }
+
     /// 候选展开：引擎给的候选远超候选栏 5 格，点 ∨ 展开全部
     /// （中文+英文双行），选第 6 个（候选栏里够不着的）上屏，
     /// 面板自动收起。

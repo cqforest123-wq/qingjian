@@ -570,11 +570,12 @@ final class KeyboardViewController: UIInputViewController {
         idleRevealed = false
     }
 
-    /// 没在组句、中文模式、上屏学习条不在时才显示。
+    /// 没在组句、中英文模式、上屏学习条不在时才显示。
     /// 有到期生词优先复习（最久没复习的在前），否则每日一词。
     private func refreshIdleStrip() {
         guard let container = candidateBarContainer,
-              mode == .chinese, !engine.isComposing, commitStrip == nil
+              (mode == .chinese || mode == .english),
+              !engine.isComposing, commitStrip == nil
         else {
             if commitStrip == nil { hideIdleStrip() }
             return
@@ -2087,7 +2088,7 @@ final class KeyboardViewController: UIInputViewController {
         // 展开钮只在候选超过候选栏 5 格时露出来。
         expandButton?.isHidden = !(mode == .chinese && cands.count > 5)
         // 组句中让位给候选；没在组句显示空闲复习条/每日一词。
-        if engine.isComposing || mode != .chinese {
+        if engine.isComposing || (mode != .chinese && mode != .english) {
             hideIdleStrip()
         } else {
             refreshIdleStrip()
