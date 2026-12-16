@@ -521,10 +521,8 @@ final class QingjianUITests: XCTestCase {
         let preedit = app.staticTexts["preeditLabel"]
         XCTAssertTrue(preedit.waitForExistence(timeout: 5), "拼音行没出现")
         XCTAssertFalse(preedit.label.contains("|"), "光标在末尾时不应有 caret")
-        app.buttons["cursorLeft"].tap()
-        XCTAssertTrue(preedit.label.contains("|"), "光标左移后拼音行应有 caret：\(preedit.label)")
-        app.buttons["cursorRight"].tap()
-        XCTAssertFalse(preedit.label.contains("|"), "光标回到末尾后 caret 应消失")
+        XCTAssertFalse(app.buttons["cursorLeft"].exists, "不应有左移光标钮")
+        XCTAssertFalse(app.buttons["cursorRight"].exists, "不应有右移光标钮")
         // 清掉这组拼音（退格 5 次）再继续
         for _ in 0..<5 { app.buttons["backspace"].tap() }
         XCTAssertEqual(field.value as? String, "我想去北京我们你好", "清掉拼音后场内容不应变")
@@ -1461,13 +1459,24 @@ final class QingjianUITests: XCTestCase {
                 || app.buttons["key_n"].waitForExistence(timeout: 5),
             "键盘没弹出来")
         switchToQingjian(app: app)
+        XCTAssertFalse(app.buttons["cursorLeft"].exists, "候选栏不应有非原生的左移光标钮")
+        XCTAssertFalse(app.buttons["cursorRight"].exists, "候选栏不应有非原生的右移光标钮")
+        XCTAssertTrue(app.otherElements["candidateBar"].exists
+                      || app.descendants(matching: .any)["candidateBar"].exists,
+                      "候选栏容器应可供 UI 检查")
+        for id in ["key_globe", "key_123", "key_mode", "key_clipboard", "key_phrases",
+                   "key_space", "key_return"] {
+            XCTAssertTrue(app.buttons[id].exists, "保留的底行功能键缺失：\(id)")
+        }
+        XCTAssertEqual(app.buttons["key_q"].frame.height, 43, accuracy: 1,
+                       "标准档默认键高应为 43pt")
         app.buttons["key_mode"].tap()
         typeKeys(app, "abc")
         sleep(1)
         XCTAssertEqual(field.value as? String ?? "", "abc", "英文模式应打出 abc")
         let space = app.buttons["key_space"]
         XCTAssertTrue(space.exists && space.isHittable, "空格键应可拖")
-        let start = space.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
+        let start = space.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
         let end = space.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
         start.press(forDuration: 0.3, thenDragTo: end)
         sleep(1)

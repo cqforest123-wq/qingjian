@@ -5,6 +5,7 @@ README.md 只介绍项目（各语言译本在 [i18n/](i18n/)），所有技术�
 | 目录 | 放什么 |
 |---|---|
 | [design/](design/) | 设计：现在是什么样、为什么这么定 |
+| [NATIVE-PARITY.md](NATIVE-PARITY.md) | iOS 键盘相对系统原生键盘的已对齐项、差异修正与后续清单（NATIVE-PARITY-20261216-001） |
 | [plan/](plan/) | 计划：接下来做什么、按什么顺序 |
 | [notes/](notes/) | 工程记录：性能优化史、事故复盘、踩坑，按时间顺序写，以后复习与面试用 |
 | [user/](user/) | 用户文档：官网「文档」页的内容源，按目录结构渲染；中文原文在这里，各语言译本在 [user/i18n/](user/i18n/)；维护约定见 [user/README.md](user/README.md) |

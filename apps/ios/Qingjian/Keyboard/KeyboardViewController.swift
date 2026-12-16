@@ -23,6 +23,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private var rootStack: UIStackView!
     private var edgeConstraints: [NSLayoutConstraint] = []
+    private var pressedKeyColors: [ObjectIdentifier: UIColor] = [:]
     private var candidateButtons: [UIButton] = []
     private var glossButtons: [UIButton] = []
     private var candidateCells: [UIView] = []
@@ -76,11 +77,17 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         appearance = KeyboardAppearance.load(from: UserDefaults(suiteName: KeyboardAppearance.appGroup))
+        // 只调四边边距；centerX/width 上限约束的 constant 不能动，
+        // 误改 width 会把键盘压成 3pt 宽（第49轮实证）。
         edgeConstraints.forEach { constraint in
-            let isTrailingOrBottom = constraint.firstAttribute == .trailing
-                || constraint.firstAttribute == .bottom
-            constraint.constant = isTrailingOrBottom
-                ? -appearance.spacing.points : appearance.spacing.points
+            switch constraint.firstAttribute {
+            case .trailing, .bottom:
+                constraint.constant = -3
+            case .leading, .top:
+                constraint.constant = 3
+            default:
+                break
+            }
         }
         rebuildRows()
         // 主 App 里改的译词、模糊音、双拼方案、简繁输出与个人词库，键盘出现时同步。
@@ -133,14 +140,24 @@ final class KeyboardViewController: UIInputViewController {
         view.backgroundColor = palette.background
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.spacing = appearance.spacing.points
+        stack.spacing = appearance.spacing.verticalPoints
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         edgeConstraints = [
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: appearance.spacing.points),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -appearance.spacing.points),
-            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: appearance.spacing.points),
-            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -appearance.spacing.points),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 3),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -3),
+            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
+            // 窄屏撑满（减边距），宽屏被 760 上限截住居中；
+            // 999 优先级让上限在宽屏时胜出，窄屏时等宽生效。
+            {
+                let fill = stack.widthAnchor.constraint(
+                    equalTo: view.widthAnchor, constant: -6)
+                fill.priority = UILayoutPriority(999)
+                return fill
+            }(),
+            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 3),
+            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -3),
         ]
         NSLayoutConstraint.activate(edgeConstraints)
         rootStack = stack
@@ -189,31 +206,30 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - 候选栏（候选 + 译词）
 
     private func makeCandidateBar() -> UIView {
-        // 整条候选栏亮底（近系统候选条），与下方键区拉开。
+        // 候选栏与键盘共用底色，以细线分开，避免独立卡片感。
         let container = UIView()
         container.backgroundColor = palette.candidateBar
-        container.layer.cornerRadius = 8
+        container.layer.borderColor = palette.border.withAlphaComponent(0.45).cgColor
+        container.layer.borderWidth = 0.5
+        container.layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        container.accessibilityIdentifier = "candidateBar"
         container.heightAnchor.constraint(
             equalToConstant: appearance.candidateBarHeight).isActive = true
         candidateBarContainer = container
 
         let bar = UIStackView()
         bar.axis = .horizontal
-        bar.spacing = 2
+        bar.spacing = 4
         bar.distribution = .fill
         bar.alignment = .fill
         bar.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(bar)
         NSLayoutConstraint.activate([
-            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 2),
-            bar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -2),
+            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 3),
+            bar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -3),
             bar.topAnchor.constraint(equalTo: container.topAnchor),
             bar.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
-
-        bar.addArrangedSubview(makeCursorButton(title: "‹", id: "cursorLeft") { [weak self] in
-            if self?.engine.cursorLeft() == true { self?.updateUI() }
-        })
 
         let preedit = UILabel()
         preedit.textAlignment = .center
@@ -222,19 +238,15 @@ final class KeyboardViewController: UIInputViewController {
         preedit.adjustsFontSizeToFitWidth = true
         preedit.minimumScaleFactor = 0.6
         preedit.accessibilityIdentifier = "preeditLabel"
-        preedit.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        preedit.widthAnchor.constraint(equalToConstant: 44).isActive = true
         preeditLabel = preedit
         bar.addArrangedSubview(preedit)
-
-        bar.addArrangedSubview(makeCursorButton(title: "›", id: "cursorRight") { [weak self] in
-            if self?.engine.cursorRight() == true { self?.updateUI() }
-        })
 
         // 5 个候选格、首格加宽：英文释义常显要宽度，
         // 格子太窄英文只能截断，学不到东西。
         let cells = UIStackView()
         cells.axis = .horizontal
-        cells.spacing = 2
+        cells.spacing = 4
         cells.distribution = .fill
         for i in 0..<5 {
             cells.addArrangedSubview(makeCandidateCell(i))
@@ -414,16 +426,6 @@ final class KeyboardViewController: UIInputViewController {
         return cell
     }
 
-    private func makeCursorButton(title: String, id: String, action: @escaping () -> Void) -> UIButton {
-        let b = UIButton(type: .system)
-        b.setTitle(title, for: .normal)
-        b.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
-        b.setTitleColor(palette.secondaryText, for: .normal)
-        b.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        b.accessibilityIdentifier = id
-        b.addAction(UIAction { _ in action() }, for: .touchUpInside)
-        return b
-    }
 
     /// 一个候选格：上行中文（点上屏中文），下行英文释义常显（点上屏英文）。
     /// 日常打字顺便学英文是核心功能，英文不藏长按里、字号颜色都要看得见。
@@ -1483,7 +1485,7 @@ final class KeyboardViewController: UIInputViewController {
     private func makeRowStack() -> UIStackView {
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = appearance.spacing.points
+        row.spacing = appearance.spacing.horizontalPoints
         row.distribution = .fillEqually
         row.heightAnchor.constraint(equalToConstant: appearance.height.points).isActive = true
         return row
@@ -1511,6 +1513,14 @@ final class KeyboardViewController: UIInputViewController {
         b.backgroundColor = palette.key
         applyKeyStyle(b)
         b.accessibilityIdentifier = id
+        b.addAction(UIAction { [weak self, weak b] _ in
+            guard let self, let b else { return }
+            self.highlightKey(b)
+        }, for: [.touchDown, .touchDragEnter])
+        b.addAction(UIAction { [weak self, weak b] _ in
+            guard let self, let b else { return }
+            self.restoreKey(b)
+        }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         // 单字键按下浮出放大预览（系统键盘式）；功能键不浮。
         if popup, title.count == 1 {
@@ -1525,6 +1535,23 @@ final class KeyboardViewController: UIInputViewController {
         return b
     }
 
+    private func highlightKey(_ button: UIButton) {
+        let key = ObjectIdentifier(button)
+        pressedKeyColors[key] = button.backgroundColor ?? palette.key
+        let id = button.accessibilityIdentifier ?? ""
+        let isFunction = id == "key_globe" || id == "key_123" || id == "key_mode"
+            || id == "key_shift" || id == "backspace" || id == "key_return"
+            || id == "key_space" || id == "key_clipboard" || id == "key_phrases"
+            || id == "key_symbol_page"
+        button.backgroundColor = isFunction ? palette.pressedFunctionKey : palette.pressedKey
+    }
+
+    private func restoreKey(_ button: UIButton) {
+        if let color = pressedKeyColors.removeValue(forKey: ObjectIdentifier(button)) {
+            button.backgroundColor = color
+        }
+    }
+
     /// 放大预览气泡：键上方居中浮出大字，左右不出键盘边界，
     /// 第一行键的气泡会盖住候选栏一部分，和系统键盘一样。
     /// 气泡不吃触摸，松手/滑出/重建键行时消失。
@@ -1532,13 +1559,13 @@ final class KeyboardViewController: UIInputViewController {
         hideKeyPopup()
         let keyFrame = button.convert(button.bounds, to: view)
         guard keyFrame.width > 0, view.bounds.width > 0 else { return }
-        let width = max(keyFrame.width + 18, 52)
-        let height: CGFloat = 58
+        let width = max(keyFrame.width + 12, 48)
+        let height: CGFloat = 54
         let x = min(max(keyFrame.midX - width / 2, 4), view.bounds.width - width - 4)
         let y = max(keyFrame.minY - height - 6, 2)
         let bubble = UIView(frame: CGRect(x: x, y: y, width: width, height: height))
         bubble.backgroundColor = palette.key
-        bubble.layer.cornerRadius = 10
+        bubble.layer.cornerRadius = min(7, width / 8)
         bubble.layer.shadowColor = UIColor.black.cgColor
         bubble.layer.shadowOffset = CGSize(width: 0, height: 2)
         bubble.layer.shadowRadius = 6
@@ -1672,7 +1699,7 @@ final class KeyboardViewController: UIInputViewController {
     private func makeBottomRow() -> UIStackView {
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = appearance.spacing.points
+        row.spacing = appearance.spacing.horizontalPoints
         row.distribution = .fill
         row.heightAnchor.constraint(equalToConstant: appearance.height.points).isActive = true
 
@@ -2087,9 +2114,9 @@ final class KeyboardViewController: UIInputViewController {
             spacePanAppliedChars = 0
         case .changed:
             let dx = g.translation(in: g.view).x
-            guard abs(dx) > 12 else { return }
+            guard abs(dx) > 6 else { return }
             button?.backgroundColor = palette.functionKey
-            let target = Int(dx / 18)
+            let target = Int(dx / 14)
             let delta = target - spacePanAppliedChars
             if delta != 0 {
                 textDocumentProxy.adjustTextPosition(byCharacterOffset: delta)

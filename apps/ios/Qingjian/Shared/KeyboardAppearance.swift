@@ -35,8 +35,10 @@ enum KeyboardAppearance {
                           text: .white, secondaryText: UIColor(white: 0.72, alpha: 1),
                           detail: UIColor(red: 0.17, green: 0.17, blue: 0.18, alpha: 1),
                           border: UIColor(white: 0.32, alpha: 1),
-                          candidateBar: UIColor(red: 0.15, green: 0.15, blue: 0.16, alpha: 1),
+                          candidateBar: UIColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1),
                           keyShadow: UIColor.black.withAlphaComponent(0.55),
+                          pressedKey: UIColor(red: 0.32, green: 0.32, blue: 0.34, alpha: 1),
+                          pressedFunctionKey: UIColor(white: 0.96, alpha: 1),
                           gloss: UIColor(red: 0.45, green: 0.68, blue: 1.0, alpha: 1))
                 : Palette(background: UIColor(red: 0.82, green: 0.83, blue: 0.85, alpha: 1),
                           key: .white,
@@ -44,8 +46,10 @@ enum KeyboardAppearance {
                           text: .black, secondaryText: UIColor(white: 0.38, alpha: 1),
                           detail: .white,
                           border: UIColor(red: 0.72, green: 0.74, blue: 0.78, alpha: 1),
-                          candidateBar: UIColor(red: 0.93, green: 0.94, blue: 0.95, alpha: 1),
+                          candidateBar: UIColor(red: 0.82, green: 0.83, blue: 0.85, alpha: 1),
                           keyShadow: UIColor(red: 0.45, green: 0.47, blue: 0.52, alpha: 0.9),
+                          pressedKey: UIColor(red: 0.67, green: 0.69, blue: 0.73, alpha: 1),
+                          pressedFunctionKey: .white,
                           gloss: UIColor(red: 0.05, green: 0.32, blue: 0.85, alpha: 1))
         }
     }
@@ -71,7 +75,7 @@ enum KeyboardAppearance {
             switch self {
             case .extraCompact: 36
             case .compact: 42
-            case .standard: 48
+            case .standard: 43
             case .comfortable: 54
             case .extraComfortable: 60
             }
@@ -119,6 +123,22 @@ enum KeyboardAppearance {
             case .loose: 5
             }
         }
+
+        var horizontalPoints: CGFloat {
+            switch self {
+            case .compact: 4
+            case .standard: 6
+            case .loose: 8
+            }
+        }
+
+        var verticalPoints: CGFloat {
+            switch self {
+            case .compact: 8
+            case .standard: 10
+            case .loose: 12
+            }
+        }
     }
 
     struct Palette {
@@ -133,6 +153,8 @@ enum KeyboardAppearance {
         let candidateBar: UIColor
         /// 按键底部细阴影色（系统键盘的键下沿）。
         let keyShadow: UIColor
+        let pressedKey: UIColor
+        let pressedFunctionKey: UIColor
         /// 候选英文释义色。
         let gloss: UIColor
     }
@@ -150,7 +172,7 @@ enum KeyboardAppearance {
         /// 键盘总高估算：候选栏 + 四行按键
         /// + 行间与上下边距共 6 份间距。面板页同为三行 + 底部行，口径一致。
         var estimatedTotalHeight: CGFloat {
-            candidateBarHeight + height.points * 4 + spacing.points * 6
+            candidateBarHeight + height.points * 4 + spacing.verticalPoints * 4 + 6
         }
     }
 
