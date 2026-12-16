@@ -405,7 +405,8 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(selfTestButton, in: app), "字体自检入口应存在且可点击")
         selfTestButton.tap()
         let engine = app.staticTexts["engineResult"]
-        XCTAssertTrue(engine.waitForExistence(timeout: 10))
+        // 结果行在按钮下方，List 懒加载可能还没实例化，先滚出来再断言
+        XCTAssertTrue(scrollUntilVisible(engine, in: app), "engineResult 没出现")
         let pred = NSPredicate(format: "label CONTAINS %@", "commit=你好")
         expectation(for: pred, evaluatedWith: engine, handler: nil)
         waitForExpectations(timeout: 10)
@@ -2177,6 +2178,47 @@ final class QingjianUITests: XCTestCase {
             predicate: NSPredicate(format: "value == %@", "苹果"), object: field)
         XCTAssertEqual(XCTWaiter().wait(for: [replaced], timeout: 5), .completed,
                        "点按释义后应把 apples 替换为苹果")
+    }
+
+    func testEnglishReverseBritishSpelling() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5)
+                      || app.buttons["key_n"].waitForExistence(timeout: 5))
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+
+        typeKeys(app, "colour")
+        let reverse = app.descendants(matching: .any)
+            .matching(identifier: "reverseLookupStrip").firstMatch
+        XCTAssertTrue(reverse.waitForExistence(timeout: 10), "colour 应显示英文反查条")
+        let reverseLabel = app.buttons["reverseLookupLabel"]
+        XCTAssertTrue(reverseLabel.exists, "反查条应有可点击的释义")
+        XCTAssertTrue(reverseLabel.label.contains("colour → color"),
+                      "反查条应显示英式到美式拼写：\(reverseLabel.label)")
+        XCTAssertTrue(reverseLabel.label.contains("颜色"),
+                      "反查条应包含词典中文释义：\(reverseLabel.label)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "british-spelling-reverse-strip"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        reverseLabel.tap()
+        let replaced = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "颜色"), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [replaced], timeout: 5), .completed,
+                       "点按释义后应把 colour 整段替换为中文")
+
+        typeKeys(app, "please")
+        XCTAssertFalse(reverseLabel.exists && reverseLabel.label.contains(" → "),
+                       "普通美式拼写 please 不应被英式拼写规则改写")
     }
 
     func testEnglishReverseContractionAndWholeReplacement() throws {

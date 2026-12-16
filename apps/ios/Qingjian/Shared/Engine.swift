@@ -49,6 +49,25 @@ final class QingjianEngine {
         "you've": ("you have", "你已经；你有"),
     ]
 
+    /// 仅列出词义明确对应的英式拼写，查不到美式词条时仍走原有词形逻辑。
+    private static let britishSpellings: [String: String] = [
+        "colour": "color", "favourite": "favorite", "behaviour": "behavior",
+        "honour": "honor", "neighbour": "neighbor", "labour": "labor",
+        "flavour": "flavor", "humour": "humor", "centre": "center",
+        "theatre": "theater", "litre": "liter", "metre": "meter",
+        "fibre": "fiber", "organise": "organize", "realise": "realize",
+        "recognise": "recognize", "apologise": "apologize", "defence": "defense",
+        "offence": "offense", "grey": "gray", "aeroplane": "airplane",
+        "pyjamas": "pajamas", "jewellery": "jewelry", "kerb": "curb",
+        "tyre": "tire", "storey": "story", "enquiry": "inquiry",
+        "ageing": "aging", "cheque": "check", "programme": "program",
+        "licence": "license", "practise": "practice", "travelled": "traveled",
+        "travelling": "traveling", "cancelled": "canceled", "modelling": "modeling",
+        "learnt": "learned", "spelt": "spelled", "dreamt": "dreamed",
+        "burnt": "burned", "leapt": "leaped", "spoilt": "spoiled",
+        "whilst": "while", "amongst": "among",
+    ]
+
     struct ReverseGlossaryMatch {
         var typedForm: String
         var english: String
@@ -84,7 +103,10 @@ final class QingjianEngine {
             reverseGlossaryCache = Self.loadReverseGlossary()
         }
         let matchedKey: String
-        if reverseGlossaryCache?[key] != nil {
+        if let americanForm = Self.britishSpellings[key],
+           reverseGlossaryCache?[americanForm] != nil {
+            matchedKey = americanForm
+        } else if reverseGlossaryCache?[key] != nil {
             matchedKey = key
         } else {
             guard let candidate = Self.reverseGlossaryCandidates(for: key)
