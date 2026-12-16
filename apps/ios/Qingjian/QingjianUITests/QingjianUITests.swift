@@ -2224,6 +2224,44 @@ final class QingjianUITests: XCTestCase {
                        "点按 happiness 的释义后应把整词替换为中文")
     }
 
+    func testEnglishReverseComparativeSuperlative() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5)
+                      || app.buttons["key_n"].waitForExistence(timeout: 5))
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+
+        let reverse = app.descendants(matching: .any)
+            .matching(identifier: "reverseLookupStrip").firstMatch
+        let reverseLabel = app.buttons["reverseLookupLabel"]
+        typeKeys(app, "bigger")
+        XCTAssertTrue(reverse.waitForExistence(timeout: 10), "bigger 应显示英文反查条")
+        XCTAssertTrue(reverseLabel.label.contains("bigger → big"),
+                      "反查条应显示比较级原形 big：\(reverseLabel.label)")
+        XCTAssertTrue(reverseLabel.label.contains("大"), "反查条应包含 big 的中文释义：\(reverseLabel.label)")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "english-reverse-comparative-bigger"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        for _ in 0..<6 { app.buttons["backspace"].tap() }
+        typeKeys(app, "happier")
+        XCTAssertTrue(reverse.waitForExistence(timeout: 10), "happier 应显示英文反查条")
+        XCTAssertTrue(reverseLabel.label.contains("happier → happy"),
+                      "反查条应显示比较级原形 happy：\(reverseLabel.label)")
+        XCTAssertTrue(reverseLabel.label.range(of: "[\\u4e00-\\u9fff]", options: .regularExpression) != nil,
+                      "反查条应包含 happy 的中文释义：\(reverseLabel.label)")
+    }
+
     func testEnglishReverseIrregularForm() throws {
         let app = XCUIApplication()
         app.terminate()

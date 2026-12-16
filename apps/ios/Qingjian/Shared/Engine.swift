@@ -100,6 +100,16 @@ final class QingjianEngine {
         "july", "business", "witness", "fitness", "please",
     ]
 
+    /// 避免把拼写上以比较级或最高级结尾的常用独立词误还原。
+    private static let comparativeExclusions: Set<String> = [
+        "water", "paper", "number", "summer", "winter", "after", "over", "under",
+        "other", "never", "river", "dinner", "letter", "mother", "father", "sister",
+        "brother", "daughter", "teacher", "forest", "interest", "honest", "request",
+        "modest", "suggest", "cover", "flower", "silver", "corner", "computer",
+        "power", "proper", "offer", "enter", "center", "monster", "chapter", "finger",
+        "whether", "together", "remember", "december", "november", "september", "october",
+    ]
+
     struct ReverseGlossaryMatch {
         var typedForm: String
         var english: String
@@ -140,6 +150,11 @@ final class QingjianEngine {
         } else if let americanForm = Self.britishSpellings[key],
            reverseGlossaryCache?[americanForm] != nil {
             matchedKey = americanForm
+        } else if !Self.comparativeExclusions.contains(key),
+                  let comparative = Self.comparativeCandidates(for: key)
+                    .first(where: { reverseGlossaryCache?[$0] != nil }) {
+            // 比较级与最高级优先显示原形，避免直接命中变形词条。
+            matchedKey = comparative
         } else if !Self.derivativeSuffixExclusions.contains(key),
                   let derivative = Self.derivativeSuffixCandidates(for: key)
                     .first(where: { reverseGlossaryCache?[$0] != nil }) {
@@ -187,6 +202,30 @@ final class QingjianEngine {
         }
         if word.hasSuffix("less"), word.count > 5 {
             add(String(word.dropLast(4)))
+        }
+        return candidates
+    }
+
+    private static func comparativeCandidates(for word: String) -> [String] {
+        var candidates: [String] = []
+
+        func add(_ candidate: String) {
+            guard candidate.count >= 2,
+                  candidate.allSatisfy({ $0.isASCII && $0.isLetter }),
+                  !candidates.contains(candidate) else { return }
+            candidates.append(candidate)
+        }
+
+        for suffix in ["est", "er"] where word.hasSuffix(suffix) && word.count > suffix.count + 1 {
+            let stem = String(word.dropLast(suffix.count))
+            add(stem)
+            if stem.hasSuffix("i") {
+                add(String(stem.dropLast()) + "y")
+            }
+            add(stem + "e")
+            if let last = stem.last, stem.count >= 2, stem.dropLast().last == last {
+                add(String(stem.dropLast()))
+            }
         }
         return candidates
     }
