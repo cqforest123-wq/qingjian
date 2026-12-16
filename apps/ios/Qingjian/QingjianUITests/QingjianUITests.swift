@@ -2180,6 +2180,50 @@ final class QingjianUITests: XCTestCase {
                        "点按释义后应把 apples 替换为苹果")
     }
 
+    func testEnglishReverseDerivativeSuffix() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5)
+                      || app.buttons["key_n"].waitForExistence(timeout: 5))
+        switchToQingjian(app: app)
+        app.buttons["key_mode"].tap()
+
+        let reverse = app.descendants(matching: .any)
+            .matching(identifier: "reverseLookupStrip").firstMatch
+        let reverseLabel = app.buttons["reverseLookupLabel"]
+        typeKeys(app, "quickly")
+        XCTAssertTrue(reverse.waitForExistence(timeout: 10), "quickly 应显示英文反查条")
+        XCTAssertTrue(reverseLabel.label.contains("quickly → quick"),
+                      "反查条应显示副词原形 quick：\(reverseLabel.label)")
+        XCTAssertTrue(reverseLabel.label.range(of: "[\\u4e00-\\u9fff]", options: .regularExpression) != nil,
+                      "反查条应包含 quick 的中文释义：\(reverseLabel.label)")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "english-reverse-derivative-quickly"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        for _ in 0..<7 { app.buttons["backspace"].tap() }
+        typeKeys(app, "happiness")
+        XCTAssertTrue(reverse.waitForExistence(timeout: 10), "happiness 应显示英文反查条")
+        XCTAssertTrue(reverseLabel.label.contains("happiness → happy"),
+                      "反查条应还原 y 结尾词干 happy：\(reverseLabel.label)")
+        XCTAssertTrue(reverseLabel.label.range(of: "[\\u4e00-\\u9fff]", options: .regularExpression) != nil,
+                      "反查条应包含 happy 的中文释义：\(reverseLabel.label)")
+        reverseLabel.tap()
+        let replaced = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value MATCHES %@", ".*[\\u4e00-\\u9fff].*"), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [replaced], timeout: 5), .completed,
+                       "点按 happiness 的释义后应把整词替换为中文")
+    }
+
     func testEnglishReverseIrregularForm() throws {
         let app = XCUIApplication()
         app.terminate()

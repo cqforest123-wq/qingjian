@@ -94,6 +94,12 @@ final class QingjianEngine {
         "drank": "drink", "drunk": "drink", "seen": "see",
     ]
 
+    /// 这些拼写常以词尾出现，但本身是常用独立词，保守保留原词条。
+    private static let derivativeSuffixExclusions: Set<String> = [
+        "family", "only", "early", "likely", "apply", "reply", "supply", "fly",
+        "july", "business", "witness", "fitness", "please",
+    ]
+
     struct ReverseGlossaryMatch {
         var typedForm: String
         var english: String
@@ -134,6 +140,11 @@ final class QingjianEngine {
         } else if let americanForm = Self.britishSpellings[key],
            reverseGlossaryCache?[americanForm] != nil {
             matchedKey = americanForm
+        } else if !Self.derivativeSuffixExclusions.contains(key),
+                  let derivative = Self.derivativeSuffixCandidates(for: key)
+                    .first(where: { reverseGlossaryCache?[$0] != nil }) {
+            // 派生词优先于直接命中（如 quickly 本身有词条），学习时先看原形。
+            matchedKey = derivative
         } else if reverseGlossaryCache?[key] != nil {
             matchedKey = key
         } else {
@@ -144,6 +155,40 @@ final class QingjianEngine {
         guard let value = reverseGlossaryCache?[matchedKey] else { return nil }
         return ReverseGlossaryMatch(
             typedForm: english, english: matchedKey, chinese: value.chinese, ipa: value.ipa)
+    }
+
+    private static func derivativeSuffixCandidates(for word: String) -> [String] {
+        var candidates: [String] = []
+
+        func add(_ candidate: String) {
+            guard candidate.count >= 2,
+                  candidate.allSatisfy({ $0.isASCII && $0.isLetter }),
+                  !candidates.contains(candidate) else { return }
+            candidates.append(candidate)
+        }
+
+        if word.hasSuffix("ly"), word.count > 4 {
+            let stem = String(word.dropLast(2))
+            add(stem)
+            if stem.hasSuffix("i") {
+                add(String(stem.dropLast()) + "y")
+            }
+            add(stem + "e")
+        }
+        if word.hasSuffix("ness"), word.count > 5 {
+            let stem = String(word.dropLast(4))
+            add(stem)
+            if stem.hasSuffix("i") {
+                add(String(stem.dropLast()) + "y")
+            }
+        }
+        if word.hasSuffix("ful"), word.count > 4 {
+            add(String(word.dropLast(3)))
+        }
+        if word.hasSuffix("less"), word.count > 5 {
+            add(String(word.dropLast(4)))
+        }
+        return candidates
     }
 
     private static func reverseGlossaryCandidates(for word: String) -> [String] {
