@@ -68,6 +68,32 @@ final class QingjianEngine {
         "whilst": "while", "amongst": "among",
     ]
 
+    /// 词义明确的不规则词形映射；不在此表中的词继续走原有匹配逻辑。
+    private static let irregularForms: [String: String] = [
+        "went": "go", "gone": "go", "children": "child", "men": "man",
+        "women": "woman", "feet": "foot", "teeth": "tooth", "mice": "mouse",
+        "geese": "goose", "better": "good", "best": "good", "worse": "bad",
+        "worst": "bad", "was": "be", "were": "be", "been": "be",
+        "has": "have", "had": "have", "does": "do", "did": "do",
+        "done": "do", "said": "say", "made": "make", "took": "take",
+        "taken": "take", "came": "come", "gave": "give", "given": "give",
+        "got": "get", "knew": "know", "known": "know", "thought": "think",
+        "brought": "bring", "bought": "buy", "taught": "teach", "caught": "catch",
+        "felt": "feel", "kept": "keep", "slept": "sleep", "met": "meet",
+        "sat": "sit", "stood": "stand", "told": "tell", "became": "become",
+        "began": "begin", "begun": "begin", "broke": "break", "broken": "break",
+        "chose": "choose", "chosen": "choose", "drove": "drive", "driven": "drive",
+        "ate": "eat", "eaten": "eat", "fell": "fall", "fallen": "fall",
+        "forgot": "forget", "forgotten": "forget", "grew": "grow", "grown": "grow",
+        "heard": "hear", "held": "hold", "lost": "lose", "paid": "pay",
+        "ran": "run", "sent": "send", "spoke": "speak", "spoken": "speak",
+        "spent": "spend", "swam": "swim", "swum": "swim", "wrote": "write",
+        "written": "write", "wore": "wear", "worn": "wear", "won": "win",
+        "understood": "understand", "built": "build", "drew": "draw", "drawn": "draw",
+        "flew": "fly", "flown": "fly", "sang": "sing", "sung": "sing",
+        "drank": "drink", "drunk": "drink", "seen": "see",
+    ]
+
     struct ReverseGlossaryMatch {
         var typedForm: String
         var english: String
@@ -103,7 +129,9 @@ final class QingjianEngine {
             reverseGlossaryCache = Self.loadReverseGlossary()
         }
         let matchedKey: String
-        if let americanForm = Self.britishSpellings[key],
+        if let baseForm = Self.irregularForms[key], reverseGlossaryCache?[baseForm] != nil {
+            matchedKey = baseForm
+        } else if let americanForm = Self.britishSpellings[key],
            reverseGlossaryCache?[americanForm] != nil {
             matchedKey = americanForm
         } else if reverseGlossaryCache?[key] != nil {
