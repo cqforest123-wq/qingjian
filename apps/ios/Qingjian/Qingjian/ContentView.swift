@@ -182,6 +182,9 @@ struct ContentView: View {
                         .font(.footnote)
                 }
                 Section("键盘外观") {
+                    Text("青简 iOS \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Picker("主题", selection: $keyboardTheme) {
                         ForEach(KeyboardAppearance.Theme.allCases) { theme in
                             Text(theme.title).tag(theme)

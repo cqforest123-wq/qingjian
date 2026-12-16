@@ -815,7 +815,7 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(collect0.waitForExistence(timeout: 5), "收藏按钮没出现")
         if collect0.label.contains("已收藏") {
             collect0.tap()
-            let off = NSPredicate(format: "label CONTAINS '☆收藏'")
+            let off = NSPredicate(format: "label == '收藏'")
             expectation(for: off, evaluatedWith: collect0)
             waitForExpectations(timeout: 5)
         }
@@ -824,7 +824,7 @@ final class QingjianUITests: XCTestCase {
         expectation(for: on, evaluatedWith: collect0)
         waitForExpectations(timeout: 5)
         collect0.tap()
-        let offAgain = NSPredicate(format: "label CONTAINS '☆收藏'")
+        let offAgain = NSPredicate(format: "label == '收藏'")
         expectation(for: offAgain, evaluatedWith: collect0)
         waitForExpectations(timeout: 5)
         // 开关全程面板不关、组句不断
@@ -1274,10 +1274,10 @@ final class QingjianUITests: XCTestCase {
         shot.name = "commit-strip-nihao-hello"
         shot.lifetime = .keepAlways
         add(shot)
-        if collect.label.contains("☆") {
+        if collect.label == "收藏" {
             collect.tap()
             XCTAssertTrue(
-                app.buttons["commitCollect"].label.contains("★"),
+                app.buttons["commitCollect"].label == "已收藏",
                 "点收藏后应变已收藏，实际 \(app.buttons["commitCollect"].label)")
             // 恢复未收藏，避免污染生词本给其他测试
             app.buttons["commitCollect"].tap()
@@ -1317,13 +1317,13 @@ final class QingjianUITests: XCTestCase {
         app.buttons["candidate_0"].tap()
         let collect = app.buttons["commitCollect"]
         XCTAssertTrue(collect.waitForExistence(timeout: 5), "上屏学习条收藏钮没出现")
-        if collect.label.contains("★") {
+        if collect.label == "已收藏" {
             collect.tap()
             sleep(1)
         }
         app.buttons["commitCollect"].tap()
         XCTAssertTrue(
-            app.buttons["commitCollect"].label.contains("★"), "收藏应成功")
+            app.buttons["commitCollect"].label == "已收藏", "收藏应成功")
         // 打一个字母再删掉，学习条消失、回到空闲，复习条应出现
         typeKeys(app, "x")
         app.buttons["backspace"].tap()
@@ -2462,12 +2462,12 @@ final class QingjianUITests: XCTestCase {
         let collect = app.buttons["reverseLookupCollect"]
         XCTAssertTrue(collect.waitForExistence(timeout: 5), "反查条应显示收藏按钮")
 
-        if collect.label.contains("★") {
+        if collect.label == "已收藏" {
             collect.tap()
-            XCTAssertTrue(waitForLabel(collect, containing: "☆收藏"), "应先取消已有收藏")
+            XCTAssertTrue(waitForLabel(collect, containing: "收藏") && collect.label == "收藏", "应先取消已有收藏")
         }
         collect.tap()
-        XCTAssertTrue(waitForLabel(collect, containing: "★已收藏"), "点按后应显示已收藏")
+        XCTAssertTrue(waitForLabel(collect, containing: "已收藏"), "点按后应显示已收藏")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "reverse-lookup-collect"
         shot.lifetime = .keepAlways
@@ -2476,7 +2476,7 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(reverse.exists, "收藏后反查条应保持显示")
 
         collect.tap()
-        XCTAssertTrue(waitForLabel(collect, containing: "☆收藏"), "再次点按应取消收藏")
+        XCTAssertTrue(waitForLabel(collect, containing: "收藏") && collect.label == "收藏", "再次点按应取消收藏")
         XCTAssertEqual(field.value as? String, "apple", "取消收藏不应改变输入文本")
         XCTAssertTrue(reverse.exists, "取消收藏后反查条应保持显示")
     }

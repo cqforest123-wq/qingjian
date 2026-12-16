@@ -22,10 +22,7 @@ enum KeyboardAppearance {
             }
         }
 
-        /// 配色照 iOS 系统键盘：浅色背景 #D1D3D9、字母键白、功能键 #ABB0BA；
-        /// 深色背景近黑、字母键 #3A3A3C、功能键反比字母键暗一档（与系统一致）。
-        /// gloss 是候选英文专用色——学习是核心功能，英文要一眼看得见，
-        /// 用蓝色与中文拉开，不再用灰字弱化。
+        /// 配色按 iOS 系统键盘的明暗关系设置；英文释义用蓝色与中文拉开、字号弱于中文候选（学习核心，须一眼可见）。
         func palette(systemStyle: UIUserInterfaceStyle) -> Palette {
             let isDark = self == .dark || (self == .system && systemStyle == .dark)
             return isDark
@@ -38,7 +35,7 @@ enum KeyboardAppearance {
                           candidateBar: UIColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1),
                           keyShadow: UIColor.black.withAlphaComponent(0.55),
                           pressedKey: UIColor(red: 0.32, green: 0.32, blue: 0.34, alpha: 1),
-                          pressedFunctionKey: UIColor(white: 0.96, alpha: 1),
+                          pressedFunctionKey: UIColor(white: 0.48, alpha: 1),
                           gloss: UIColor(red: 0.45, green: 0.68, blue: 1.0, alpha: 1))
                 : Palette(background: UIColor(red: 0.82, green: 0.83, blue: 0.85, alpha: 1),
                           key: .white,
@@ -149,13 +146,13 @@ enum KeyboardAppearance {
         let secondaryText: UIColor
         let detail: UIColor
         let border: UIColor
-        /// 候选栏底色（比键盘背景亮一档，近系统候选条）。
+        /// 候选栏与键盘共用底色。
         let candidateBar: UIColor
         /// 按键底部细阴影色（系统键盘的键下沿）。
         let keyShadow: UIColor
         let pressedKey: UIColor
         let pressedFunctionKey: UIColor
-        /// 候选英文释义色。
+        /// 候选英文释义色（蓝色，学习核心须可见）。
         let gloss: UIColor
     }
 
