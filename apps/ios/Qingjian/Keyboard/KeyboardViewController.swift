@@ -4,7 +4,7 @@ import UIKit
 /// 青简键盘：拼音组句 + 候选译词（显示英文、点译词上屏英文），
 /// 中/英切换、123 数字页、符号页、剪贴板历史、常用短语、Shift 大写。
 /// 中文模式点 Shift 切英文大写（搜狗式）；英文模式 Shift 单击下一字母大写、双击锁定。
-final class KeyboardViewController: UIInputViewController {
+final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedback {
     private enum Mode { case chinese, english, numbers, symbols, clipboard, phrases }
     private enum Shift { case off, on, caps }
 
@@ -69,6 +69,8 @@ final class KeyboardViewController: UIInputViewController {
     private var accentVariantPanel: UIView?
     /// 回车键：文字随宿主输入框类型变（搜索/发送/完成…），系统键盘式。
     private weak var returnButton: UIButton?
+
+    var enableInputClicksWhenVisible: Bool { true }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -1624,6 +1626,8 @@ final class KeyboardViewController: UIInputViewController {
         applyKeyStyle(b)
         b.accessibilityIdentifier = id
         addPressedFeedback(to: b)
+        // 候选按钮不经此构造器，因此候选上屏不会发按键音。
+        b.addAction(UIAction { _ in UIDevice.current.playInputClick() }, for: .touchDown)
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         // 单字键按下即浮出放大预览（系统键盘式）；功能键不浮。
         // 英文重音键按下先浮预览，长按变体条出现时再收掉。
