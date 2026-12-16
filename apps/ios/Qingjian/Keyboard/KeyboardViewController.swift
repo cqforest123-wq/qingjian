@@ -1767,7 +1767,7 @@ final class KeyboardViewController: UIInputViewController {
         let b = makeKeyButton(title: "", id: "backspace") { [weak self] in
             self?.tapBackspace()
         }
-        setKeySymbol(b, "delete.left")
+        setKeySymbol(b, "delete.left", size: 18)
         b.backgroundColor = palette.functionKey
         b.setTitleColor(palette.text, for: .normal)
         let lp = UILongPressGestureRecognizer(target: self, action: #selector(backspaceLongPress(_:)))

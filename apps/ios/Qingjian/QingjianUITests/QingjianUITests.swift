@@ -2491,6 +2491,47 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(reverse.exists, "取消收藏后反查条应保持显示")
     }
 
+
+    /// 横屏目视验收：旋转到横屏后键盘收缩布局，底行与删除键仍可见可点，
+    /// 候选双行不溢出；留横屏截图附件供目视核对，真机高度仍待验。
+    func testLandscapeKeyboardBottomRowReachable() throws {
+        XCUIDevice.shared.appearance = .light
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.terminate()
+        app.launch()
+        let enableProgress = enableKeyboardInSettings()
+        XCTAssertTrue(enableProgress.contains("青简 OK"), "启用键盘失败：" + enableProgress)
+        app.activate()
+        let field = app.textFields["debugField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "调试输入框没找到")
+        field.tap()
+        XCTAssertTrue(
+            app.keyboards.element.waitForExistence(timeout: 5)
+                || app.buttons["key_n"].waitForExistence(timeout: 5),
+            "键盘没弹出来")
+        switchToQingjian(app: app)
+        typeKeys(app, "nihao")
+        XCTAssertTrue(app.buttons["candidate_0"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        for id in ["key_123", "key_space", "key_return", "backspace", "candidate_0"] {
+            let element = app.buttons[id]
+            XCTAssertTrue(element.waitForExistence(timeout: 5), "横屏下 \(id) 应存在")
+            XCTAssertTrue(element.isHittable, "横屏下 \(id) 应可点")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(element.frame),
+                          "横屏下 \(id) 不应溢出窗口")
+        }
+        XCTAssertGreaterThan(app.buttons["key_space"].frame.width,
+                             app.buttons["key_123"].frame.width * 3,
+                             "横屏下空格仍应为宽键")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "native-keyboard-landscape-nihao"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     private func waitForLabel(_ element: XCUIElement, containing text: String) -> Bool {
         let expectation = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)
