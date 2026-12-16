@@ -5,6 +5,14 @@ import UniformTypeIdentifiers
 /// 容器 App 最小功能：放数据说明、开关页（自检）、调试输入框。
 /// 真正的打字在键盘扩展里；这里的输入框用来在模拟器里调出键盘。
 struct ContentView: View {
+    private enum WordbookFilter: String, CaseIterable, Identifiable {
+        case all = "全部"
+        case due = "到期"
+        case pending = "待复习"
+        case mastered = "已掌握"
+
+        var id: String { rawValue }
+    }
     #if DEBUG
     /// UI 测试种子只在启动时种一次，复习页返回触发 onAppear 时不能重种。
     private static var didSeedReview = false
@@ -39,6 +47,7 @@ struct ContentView: View {
     @State private var stressInfo = ""
     @State private var wordbook: [QingjianEngine.WordbookEntry] = []
     @State private var wordbookSearch = ""
+    @State private var wordbookFilter: WordbookFilter = .all
     @State private var exportFileURL: URL?
     @State private var wordbookImportMessage = ""
     @State private var showWordbookFileImport = false
@@ -64,9 +73,18 @@ struct ContentView: View {
     }
 
     private var wordbookFiltered: [QingjianEngine.WordbookEntry] {
+        // 状态互斥：已掌握优先独立归类，不受过期日期影响。
+        let byStatus = wordbook.filter { entry in
+            switch wordbookFilter {
+            case .all: return true
+            case .due: return !entry.mastered && entry.isDue()
+            case .pending: return !entry.mastered && !entry.isDue()
+            case .mastered: return entry.mastered
+            }
+        }
         let q = wordbookSearch.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return wordbook }
-        return wordbook.filter {
+        guard !q.isEmpty else { return byStatus }
+        return byStatus.filter {
             $0.chinese.contains(q) || $0.english.lowercased().contains(q.lowercased())
         }
     }
@@ -447,6 +465,23 @@ struct ContentView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.search)
+                    Picker("生词状态", selection: $wordbookFilter) {
+                        ForEach(WordbookFilter.allCases) { filter in
+                            Text(filter.rawValue).tag(filter)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("wordbookFilterPicker")
+                    Text("\(wordbookFiltered.count) / 共 \(wordbook.count) 条")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("wordbookFilterSummary")
+                    if wordbookFiltered.isEmpty {
+                        Text("这个分类下还没有生词")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("wordbookFilterEmpty")
+                    }
                     ForEach(wordbookFiltered) { entry in
                         HStack {
                             Text(entry.chinese)

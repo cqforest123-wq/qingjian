@@ -130,6 +130,62 @@ final class QingjianUITests: XCTestCase {
         add(shot)
     }
 
+    func testWordbookStatusFilterReconciles() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+
+        let picker = app.segmentedControls["wordbookFilterPicker"]
+        XCTAssertTrue(scrollIntoView(picker, in: app), "生词本状态筛选器应可见")
+        let summary = app.staticTexts["wordbookFilterSummary"]
+        let due = app.buttons["到期"]
+        let pending = app.buttons["待复习"]
+        let mastered = app.buttons["已掌握"]
+        let all = app.buttons["全部"]
+        // 条目行 identifier 在 Form 里不稳定暴露为 otherElement（既有收藏
+        // 测试也做了兜底），用条目内中文静态文本定位。
+        let hello = app.staticTexts["你好"]
+        let thanks = app.staticTexts["谢谢"]
+        let bye = app.staticTexts["再见"]
+        // 条目在筛选器下方，Form 懒加载未必实例化；小步上拖把它带进可见区，
+        // 大步 scrollIntoView 会整段跳过生词本节。
+        func reveal(_ entry: XCUIElement) -> Bool {
+            for _ in 0..<8 where !entry.exists {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.25, thenDragTo: end)
+                usleep(200_000)
+            }
+            return entry.exists
+        }
+
+        due.tap()
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertEqual(summary.label, "1 / 共 3 条", "到期筛选数量应与未掌握到期词对账")
+        XCTAssertTrue(reveal(hello), "到期分类应显示你好")
+        XCTAssertFalse(thanks.exists, "到期分类不应包含待复习的谢谢")
+        XCTAssertFalse(bye.exists, "已掌握的再见即使到期也不应进入到期分类")
+
+        XCTAssertTrue(scrollIntoView(picker, in: app), "筛选器应可重新定位")
+        mastered.tap()
+        XCTAssertEqual(summary.label, "1 / 共 3 条")
+        XCTAssertTrue(reveal(bye), "已掌握分类应显示再见")
+        XCTAssertFalse(hello.exists)
+        XCTAssertFalse(thanks.exists)
+
+        XCTAssertTrue(scrollIntoView(picker, in: app), "筛选器应可重新定位")
+        pending.tap()
+        XCTAssertEqual(summary.label, "1 / 共 3 条")
+        XCTAssertTrue(reveal(thanks), "待复习分类应显示谢谢")
+        XCTAssertFalse(hello.exists)
+        XCTAssertFalse(bye.exists)
+
+        XCTAssertTrue(scrollIntoView(picker, in: app), "筛选器应可重新定位")
+        all.tap()
+        XCTAssertEqual(summary.label, "3 / 共 3 条", "全部应与生词本总数相等")
+    }
+
     func testDailyWordAndFootprintCounterSurviveRelaunch() throws {
         let app = XCUIApplication()
         app.terminate()
