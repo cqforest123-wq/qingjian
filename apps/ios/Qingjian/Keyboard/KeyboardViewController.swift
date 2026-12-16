@@ -242,16 +242,16 @@ final class KeyboardViewController: UIInputViewController {
         preeditLabel = preedit
         bar.addArrangedSubview(preedit)
 
-        // 5 个候选格、首格加宽：英文释义常显要宽度，
+        // 4 个候选格、首格加宽：右侧工具区保留稳定触控宽度，
         // 格子太窄英文只能截断，学不到东西。
         let cells = UIStackView()
         cells.axis = .horizontal
         cells.spacing = 4
         cells.distribution = .fill
-        for i in 0..<5 {
+        for i in 0..<4 {
             cells.addArrangedSubview(makeCandidateCell(i))
         }
-        if candidateCells.count == 5 {
+        if candidateCells.count == 4 {
             candidateCells[0].widthAnchor.constraint(
                 equalTo: candidateCells[1].widthAnchor, multiplier: 1.5).isActive = true
         }
@@ -271,6 +271,32 @@ final class KeyboardViewController: UIInputViewController {
         expand.addAction(UIAction { [weak self] _ in self?.toggleExpandedPanel() }, for: .touchUpInside)
         expandButton = expand
         bar.addArrangedSubview(expand)
+
+        if mode == .chinese || mode == .english {
+            let tools = UIStackView()
+            tools.axis = .horizontal
+            tools.spacing = 2
+            tools.distribution = .fillEqually
+            tools.widthAnchor.constraint(equalToConstant: 112).isActive = true
+            let entries: [(title: String, id: String, label: String, action: () -> Void)] = [
+                (mode == .chinese ? "英" : "中", "key_mode", "切换中英文", { [weak self] in
+                    guard let self else { return }
+                    self.switchMode(self.mode == .chinese ? .english : .chinese)
+                }),
+                ("剪", "key_clipboard", "剪贴", { [weak self] in self?.openClipboard() }),
+                ("短", "key_phrases", "短语", { [weak self] in self?.switchMode(.phrases) }),
+            ]
+            for (title, id, label, action) in entries {
+                let button = makeKeyButton(title: title, id: id, action: action)
+                button.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+                button.backgroundColor = .clear
+                button.layer.shadowOpacity = 0
+                button.accessibilityLabel = label
+                button.widthAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
+                tools.addArrangedSubview(button)
+            }
+            bar.addArrangedSubview(tools)
+        }
         return container
     }
 
@@ -497,7 +523,7 @@ final class KeyboardViewController: UIInputViewController {
         container.addSubview(strip)
         NSLayoutConstraint.activate([
             strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -118), // 右端让出候选栏工具区（112+边距），学习条不盖中英/剪贴/短语
             strip.topAnchor.constraint(equalTo: container.topAnchor),
             strip.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
@@ -646,7 +672,7 @@ final class KeyboardViewController: UIInputViewController {
         container.addSubview(strip)
         NSLayoutConstraint.activate([
             strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -118), // 右端让出候选栏工具区（112+边距），学习条不盖中英/剪贴/短语
             strip.topAnchor.constraint(equalTo: container.topAnchor),
             strip.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
@@ -795,7 +821,7 @@ final class KeyboardViewController: UIInputViewController {
         container.addSubview(strip)
         NSLayoutConstraint.activate([
             strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            strip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -118), // 右端让出候选栏工具区（112+边距），学习条不盖中英/剪贴/短语
             strip.topAnchor.constraint(equalTo: container.topAnchor),
             strip.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
@@ -1703,12 +1729,13 @@ final class KeyboardViewController: UIInputViewController {
         row.distribution = .fill
         row.heightAnchor.constraint(equalToConstant: appearance.height.points).isActive = true
 
+        // 地球仪各页常驻底行最左，和系统键盘一致。
         let globe = makeKeyButton(title: "", id: "key_globe") { [weak self] in
             self?.advanceToNextInputMode()
         }
         setKeySymbol(globe, "globe", size: 20)
         globe.backgroundColor = palette.functionKey
-        globe.widthAnchor.constraint(equalToConstant: appearance.layout.globeWidth).isActive = true
+        globe.widthAnchor.constraint(equalToConstant: 30).isActive = true
         row.addArrangedSubview(globe)
 
         if mode == .chinese || mode == .english {
@@ -1717,33 +1744,8 @@ final class KeyboardViewController: UIInputViewController {
             }
             num.titleLabel?.font = .systemFont(ofSize: 16)
             num.backgroundColor = palette.functionKey
-            num.widthAnchor.constraint(equalToConstant: appearance.layout.functionWidth).isActive = true
+            num.widthAnchor.constraint(equalToConstant: 50).isActive = true
             row.addArrangedSubview(num)
-
-            let modeBtn = makeKeyButton(title: mode == .chinese ? "英" : "中", id: "key_mode") { [weak self] in
-                guard let self else { return }
-                self.switchMode(self.mode == .chinese ? .english : .chinese)
-            }
-            modeBtn.titleLabel?.font = .systemFont(ofSize: 16)
-            modeBtn.backgroundColor = palette.functionKey
-            modeBtn.widthAnchor.constraint(equalToConstant: appearance.layout.functionWidth).isActive = true
-            row.addArrangedSubview(modeBtn)
-
-            let clip = makeKeyButton(title: "剪贴", id: "key_clipboard") { [weak self] in
-                self?.openClipboard()
-            }
-            clip.titleLabel?.font = .systemFont(ofSize: 16)
-            clip.backgroundColor = palette.functionKey
-            clip.widthAnchor.constraint(equalToConstant: appearance.layout.functionWidth).isActive = true
-            row.addArrangedSubview(clip)
-
-            let phrase = makeKeyButton(title: "短语", id: "key_phrases") { [weak self] in
-                self?.switchMode(.phrases)
-            }
-            phrase.titleLabel?.font = .systemFont(ofSize: 16)
-            phrase.backgroundColor = palette.functionKey
-            phrase.widthAnchor.constraint(equalToConstant: appearance.layout.functionWidth).isActive = true
-            row.addArrangedSubview(phrase)
         } else {
             let backTarget = mode == .clipboard ? modeBeforeClipboard
                 : mode == .phrases ? modeBeforePhrases : modeBeforeNumbers
@@ -1755,7 +1757,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             back.titleLabel?.font = .systemFont(ofSize: 16)
             back.backgroundColor = palette.functionKey
-            back.widthAnchor.constraint(equalToConstant: appearance.layout.backWidth).isActive = true
+            back.widthAnchor.constraint(equalToConstant: 50).isActive = true
             row.addArrangedSubview(back)
         }
 
@@ -1763,6 +1765,8 @@ final class KeyboardViewController: UIInputViewController {
             self?.tapSpace()
         }
         space.titleLabel?.font = .systemFont(ofSize: 16)
+        space.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        space.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         space.setTitleColor(palette.secondaryText, for: .normal)
         // 按住空格左右拖动移光标，和系统键盘一样；组句中不移（空格是选首选）。
         let pan = UIPanGestureRecognizer(target: self, action: #selector(spacePan(_:)))
@@ -1773,7 +1777,7 @@ final class KeyboardViewController: UIInputViewController {
         let ret = makeKeyButton(title: "换行", id: "key_return") { [weak self] in
             self?.tapReturn()
         }
-        ret.widthAnchor.constraint(equalToConstant: appearance.layout.returnWidth).isActive = true
+        ret.widthAnchor.constraint(equalToConstant: 72).isActive = true
         returnButton = ret
         applyReturnKeyStyle(ret)
         row.addArrangedSubview(ret)
@@ -2291,8 +2295,8 @@ final class KeyboardViewController: UIInputViewController {
                 cell.layer.shadowOpacity = 0
             }
         }
-        // 展开钮只在候选超过候选栏 5 格时露出来。
-        expandButton?.isHidden = !(mode == .chinese && cands.count > 5)
+        // 展开钮只在候选超过候选栏 4 格时露出来。
+        expandButton?.isHidden = !(mode == .chinese && cands.count > 4)
         // 组句中让位给候选；没在组句显示空闲复习条/每日一词。
         if engine.isComposing || (mode != .chinese && mode != .english) {
             hideIdleStrip()

@@ -1466,8 +1466,13 @@ final class QingjianUITests: XCTestCase {
                       "候选栏容器应可供 UI 检查")
         for id in ["key_globe", "key_123", "key_mode", "key_clipboard", "key_phrases",
                    "key_space", "key_return"] {
-            XCTAssertTrue(app.buttons[id].exists, "保留的底行功能键缺失：\(id)")
+            XCTAssertTrue(app.buttons[id].exists, "键盘功能键缺失：\(id)")
         }
+        XCTAssertTrue(app.buttons["key_mode"].frame.midY < app.buttons["key_space"].frame.midY,
+                      "中英入口应位于候选栏工具区")
+        XCTAssertGreaterThan(app.buttons["key_space"].frame.width,
+                             app.buttons["key_123"].frame.width * 3,
+                             "空格应显著宽于数字键")
         XCTAssertEqual(app.buttons["key_q"].frame.height, 43, accuracy: 1,
                        "标准档默认键高应为 43pt")
         app.buttons["key_mode"].tap()
@@ -1476,8 +1481,9 @@ final class QingjianUITests: XCTestCase {
         XCTAssertEqual(field.value as? String ?? "", "abc", "英文模式应打出 abc")
         let space = app.buttons["key_space"]
         XCTAssertTrue(space.exists && space.isHittable, "空格键应可拖")
-        let start = space.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
-        let end = space.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        // 空格加宽后按比例拖会移过头（14pt/字）：拖约 28pt 移 2 字。
+        let start = space.coordinate(withNormalizedOffset: CGVector(dx: 0.57, dy: 0.5))
+        let end = space.coordinate(withNormalizedOffset: CGVector(dx: 0.44, dy: 0.5))
         start.press(forDuration: 0.3, thenDragTo: end)
         sleep(1)
         let shot = XCTAttachment(screenshot: app.screenshot())
