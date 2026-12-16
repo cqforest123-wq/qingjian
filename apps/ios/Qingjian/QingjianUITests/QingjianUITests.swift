@@ -629,6 +629,8 @@ final class QingjianUITests: XCTestCase {
         let gloss0 = app.buttons["gloss_0"]
         XCTAssertTrue(gloss0.waitForExistence(timeout: 5), "译词格没出现")
         XCTAssertTrue(gloss0.label.contains("hello"), "译词应含 hello，实际 \(gloss0.label)")
+        XCTAssertTrue((gloss0.value as? String)?.contains("hello") == true,
+                      "可见译词值应保留首义，实际 \(String(describing: gloss0.value))")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "gloss-nihao"
         shot.lifetime = .keepAlways

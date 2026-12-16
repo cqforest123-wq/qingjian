@@ -2405,6 +2405,26 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         return s
     }
 
+    /// 候选栏只放首义的短显示文本；完整译文仍用于无障碍朗读与点按上屏。
+    private func candidateGlossDisplay(_ gloss: String) -> String {
+        let withoutNotes = gloss.replacingOccurrences(
+            of: #"\s*\([^)]*\)"#, with: "", options: .regularExpression)
+        var firstMeaning = withoutNotes
+            .components(separatedBy: CharacterSet(charactersIn: ";；"))
+            .first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // 整条释义都在括号里时净化会清空显示，退回原文，英文不能凭空消失。
+        if firstMeaning.isEmpty {
+            firstMeaning = gloss.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let limit = 22
+        guard firstMeaning.count > limit else { return firstMeaning }
+        let prefix = String(firstMeaning.prefix(limit))
+        if let boundary = prefix.lastIndex(where: \.isWhitespace), boundary > prefix.startIndex {
+            return String(prefix[..<boundary]).trimmingCharacters(in: .whitespaces) + "…"
+        }
+        return prefix + "…"
+    }
+
     private func updateUI() {
         guard preeditLabel != nil else { return }
         // 候选变了，旧详情/展开面板不再对应当前候选，收起。
@@ -2417,18 +2437,24 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             b.setTitle(i < cands.count ? cands[i] : "", for: .normal)
         }
         for (i, b) in glossButtons.enumerated() {
-            var title = i < glosses.count ? glosses[i] : ""
-            // 首选英文带音标一起常显（如 hello /həˈloʊ/），打字顺便学发音。
+            let fullGloss = i < glosses.count ? glosses[i] : ""
+            var title = candidateGlossDisplay(fullGloss)
+            var label = fullGloss
+            // 首选英文带音标一起常显（如 hello /həˈloʊ/），打字顺便学发音；
+            // 无障碍标签用完整译文加音标，朗读不丢信息。
             if i == 0, !title.isEmpty, let first = cands.first {
-                if firstIpaCache?.word != first || firstIpaCache?.gloss != title {
+                if firstIpaCache?.word != first || firstIpaCache?.gloss != fullGloss {
                     let ipa = engine.glossDetail(0)?.senses.first?.ipa ?? ""
-                    firstIpaCache = (first, title, ipa)
+                    firstIpaCache = (first, fullGloss, ipa)
                 }
                 if let ipa = firstIpaCache?.ipa, !ipa.isEmpty {
                     title = "\(title) \(ipa)"
+                    label = "\(fullGloss) \(ipa)"
                 }
             }
             b.setTitle(title, for: .normal)
+            b.accessibilityLabel = label
+            b.accessibilityValue = title
             // 没释义只显中文：英文行留固定高但空着，
             // 各格中文上下对齐，候选栏高度也不随释义有无跳动。
         }
