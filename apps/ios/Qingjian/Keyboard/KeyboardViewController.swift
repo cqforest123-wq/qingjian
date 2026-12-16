@@ -14,6 +14,7 @@ final class KeyboardViewController: UIInputViewController {
         appearance.theme.palette(systemStyle: traitCollection.userInterfaceStyle)
     }
     private var mode: Mode = .chinese
+    private var needsCustomInputModeSwitchKey = false
     private var symbolCategory: SymbolCatalog.Category = .frequent
     private var modeBeforeNumbers: Mode = .chinese
     private var modeBeforeClipboard: Mode = .chinese
@@ -77,6 +78,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        needsCustomInputModeSwitchKey = needsInputModeSwitchKey
         appearance = KeyboardAppearance.load(from: UserDefaults(suiteName: KeyboardAppearance.appGroup))
         // 只调四边边距；centerX/width 上限约束的 constant 不能动，
         // 误改 width 会把键盘压成 3pt 宽（第49轮实证）。
@@ -118,7 +120,9 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // 竖屏不收缩：键盘高度由系统按内容给，available 恒小于总高会误缩键高。
-        guard view.bounds.width > view.bounds.height else {
+        // 不能用键盘自身宽高判横竖（竖屏键盘也宽大于高），看窗口方向。
+        let isLandscape = view.window?.windowScene?.interfaceOrientation.isLandscape ?? false
+        guard isLandscape else {
             if geometryScale != 1 { geometryScale = 1; rebuildRows() }
             return
         }
@@ -295,6 +299,7 @@ final class KeyboardViewController: UIInputViewController {
         expand.accessibilityIdentifier = "candidateExpand"
         expand.accessibilityLabel = "展开全部候选"
         expand.isHidden = true
+        addPressedFeedback(to: expand)
         expand.addAction(UIAction { [weak self] _ in self?.toggleExpandedPanel() }, for: .touchUpInside)
         expandButton = expand
         bar.addArrangedSubview(expand)
@@ -512,6 +517,11 @@ final class KeyboardViewController: UIInputViewController {
         cand.setTitleColor(palette.text, for: .normal)
         cand.accessibilityIdentifier = "candidate_\(i)"
         cand.tag = i
+        addPressedFeedback(to: cand, updatesButtonBackground: false, highlight: { [weak self, weak cell] in
+            cell?.backgroundColor = self?.palette.pressedKey
+        }, restore: { [weak cell] in
+            cell?.backgroundColor = .clear
+        })
         cand.addAction(UIAction { [weak self] _ in self?.tapCandidate(i) }, for: .touchUpInside)
         let candLP = UILongPressGestureRecognizer(
             target: self, action: #selector(candidateLongPress(_:)))
@@ -530,6 +540,11 @@ final class KeyboardViewController: UIInputViewController {
         gloss.accessibilityIdentifier = "gloss_\(i)"
         gloss.tag = i
         gloss.heightAnchor.constraint(equalToConstant: 19).isActive = true
+        addPressedFeedback(to: gloss, updatesButtonBackground: false, highlight: { [weak self, weak cell] in
+            cell?.backgroundColor = self?.palette.pressedKey
+        }, restore: { [weak cell] in
+            cell?.backgroundColor = .clear
+        })
         gloss.addAction(UIAction { [weak self] _ in self?.tapGloss(i) }, for: .touchUpInside)
         let glossLP = UILongPressGestureRecognizer(
             target: self, action: #selector(candidateLongPress(_:)))
@@ -1569,14 +1584,7 @@ final class KeyboardViewController: UIInputViewController {
         b.backgroundColor = palette.key
         applyKeyStyle(b)
         b.accessibilityIdentifier = id
-        b.addAction(UIAction { [weak self, weak b] _ in
-            guard let self, let b else { return }
-            self.highlightKey(b)
-        }, for: [.touchDown, .touchDragEnter])
-        b.addAction(UIAction { [weak self, weak b] _ in
-            guard let self, let b else { return }
-            self.restoreKey(b)
-        }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+        addPressedFeedback(to: b)
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         // 单字键按下浮出放大预览（系统键盘式）；功能键不浮。
         if popup, title.count == 1 {
@@ -1589,6 +1597,22 @@ final class KeyboardViewController: UIInputViewController {
             }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         }
         return b
+    }
+
+    private func addPressedFeedback(to button: UIButton,
+                                    updatesButtonBackground: Bool = true,
+                                    highlight: (() -> Void)? = nil,
+                                    restore: (() -> Void)? = nil) {
+        button.addAction(UIAction { [weak self, weak button] _ in
+            guard let button else { return }
+            if updatesButtonBackground, let self { self.highlightKey(button) }
+            highlight?()
+        }, for: [.touchDown, .touchDragEnter])
+        button.addAction(UIAction { [weak self, weak button] _ in
+            guard let button else { return }
+            if updatesButtonBackground, let self { self.restoreKey(button) }
+            restore?()
+        }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
     }
 
     private func highlightKey(_ button: UIButton) {
@@ -1759,14 +1783,15 @@ final class KeyboardViewController: UIInputViewController {
         row.distribution = .fill
         row.heightAnchor.constraint(equalToConstant: appearance.height.points * geometryScale).isActive = true
 
-        // 地球仪各页常驻底行最左，和系统键盘一致。
-        let globe = makeKeyButton(title: "", id: "key_globe") { [weak self] in
-            self?.advanceToNextInputMode()
+        if needsCustomInputModeSwitchKey {
+            let globe = makeKeyButton(title: "", id: "key_globe") { [weak self] in
+                self?.advanceToNextInputMode()
+            }
+            setKeySymbol(globe, "globe", size: 20)
+            globe.backgroundColor = palette.functionKey
+            globe.widthAnchor.constraint(equalToConstant: 30).isActive = true
+            row.addArrangedSubview(globe)
         }
-        setKeySymbol(globe, "globe", size: 20)
-        globe.backgroundColor = palette.functionKey
-        globe.widthAnchor.constraint(equalToConstant: 30).isActive = true
-        row.addArrangedSubview(globe)
 
         if mode == .chinese || mode == .english {
             let num = makeKeyButton(title: "123", id: "key_123") { [weak self] in

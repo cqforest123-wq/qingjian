@@ -769,7 +769,6 @@ private struct KeyboardAppearancePreview: View {
                          row == "asdfghjkl" && settings.layout == .secondRowInset ? 18 : 0)
             }
             HStack(spacing: settings.spacing.points) {
-                previewBottomKey("🌐", width: settings.layout.globeWidth)
                 previewBottomKey("123", width: settings.layout.functionWidth)
                 previewBottomKey("英", width: settings.layout.functionWidth)
                 previewBottomKey("剪贴", width: settings.layout.functionWidth)
@@ -784,6 +783,9 @@ private struct KeyboardAppearancePreview: View {
                             .shadow(color: Color(uiColor: palette.keyShadow), radius: 0, y: 1)
                 previewBottomKey("换行", width: settings.layout.returnWidth)
             }
+            Text("布局示意：系统是否提供地球仪切换键由设备决定；键盘会按系统状态显示或省略。")
+                .font(.caption2)
+                .foregroundStyle(Color(uiColor: palette.secondaryText))
         }
         .padding(6)
         .background(Color(uiColor: palette.background))

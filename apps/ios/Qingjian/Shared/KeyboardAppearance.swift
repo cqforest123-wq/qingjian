@@ -163,7 +163,7 @@ enum KeyboardAppearance {
         var layout: Layout = .standard
 
         /// 候选栏高：双行（中文 + 英文释义）常显，比单行候选高一截；
-        /// 跟按键高档位走但有下限，紧凑档也不挤英文。
+        /// 跟按键高档位走但有下限，紧凑档也不挤英文。整格 54pt 即命中区。
         var candidateBarHeight: CGFloat { max(54, height.points + 10) }
 
         /// 键盘总高估算：候选栏 + 四行按键

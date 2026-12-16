@@ -436,9 +436,15 @@ final class QingjianUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "你好", "点选候选后应上屏 你好")
 
         // 地球仪切走：青简的键消失
-        app.buttons["key_globe"].tap()
-        sleep(1)
-        XCTAssertFalse(app.buttons["key_n"].exists, "切走后青简的键应消失")
+        let globe = app.buttons["key_globe"]
+        if globe.exists {
+            globe.tap()
+            sleep(1)
+            XCTAssertFalse(app.buttons["key_n"].exists, "切走后青简的键应消失")
+        } else {
+            XCTAssertTrue(app.buttons["key_123"].isHittable, "系统提供切换键时，数字页入口仍应可用")
+            XCTAssertTrue(app.buttons["key_space"].isHittable, "系统提供切换键时，空格仍应可用")
+        }
     }
 
     func testKeyboardLearningStripsCanSpeakEnglish() throws {
@@ -1464,7 +1470,9 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["candidateBar"].exists
                       || app.descendants(matching: .any)["candidateBar"].exists,
                       "候选栏容器应可供 UI 检查")
-        for id in ["key_globe", "key_123", "key_mode", "key_clipboard", "key_phrases",
+        XCTAssertFalse(app.buttons["key_globe"].exists,
+                       "模拟器系统提供输入法切换键时，自绘底行不应重复显示地球仪")
+        for id in ["key_123", "key_mode", "key_clipboard", "key_phrases",
                    "key_space", "key_return"] {
             XCTAssertTrue(app.buttons[id].exists, "键盘功能键缺失：\(id)")
         }
@@ -1475,6 +1483,8 @@ final class QingjianUITests: XCTestCase {
                              "空格应显著宽于数字键")
         XCTAssertEqual(app.buttons["key_q"].frame.height, 43, accuracy: 1,
                        "标准档默认键高应为 43pt")
+        XCTAssertGreaterThanOrEqual(app.buttons["candidate_0"].frame.height + app.buttons["gloss_0"].frame.height, 44,
+                                     "候选整格命中区不应小于 44pt")
         app.buttons["key_mode"].tap()
         typeKeys(app, "abc")
         sleep(1)
