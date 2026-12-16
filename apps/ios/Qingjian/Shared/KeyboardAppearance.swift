@@ -162,9 +162,8 @@ enum KeyboardAppearance {
         var spacing: Spacing = .standard
         var layout: Layout = .standard
 
-        /// 候选栏高：双行（中文 + 英文释义）常显，比单行候选高一截；
-        /// 跟按键高档位走但有下限，紧凑档也不挤英文。整格 54pt 即命中区。
-        var candidateBarHeight: CGFloat { max(54, height.points + 10) }
+        /// 双行候选栏固定 54pt，切换键帽高度档位时不改变原生候选条布局。
+        var candidateBarHeight: CGFloat { 54 }
 
         /// 键盘总高估算：候选栏 + 四行按键
         /// + 行间与上下边距共 6 份间距。面板页同为三行 + 底部行，口径一致。

@@ -250,7 +250,7 @@ final class KeyboardViewController: UIInputViewController {
 
         let bar = UIStackView()
         bar.axis = .horizontal
-        bar.spacing = 4
+        bar.spacing = 3
         bar.distribution = .fill
         bar.alignment = .fill
         bar.translatesAutoresizingMaskIntoConstraints = false
@@ -264,12 +264,12 @@ final class KeyboardViewController: UIInputViewController {
 
         let preedit = UILabel()
         preedit.textAlignment = .center
-        preedit.font = .systemFont(ofSize: 13)
+        preedit.font = .systemFont(ofSize: 12)
         preedit.textColor = palette.secondaryText
         preedit.adjustsFontSizeToFitWidth = true
         preedit.minimumScaleFactor = 0.6
         preedit.accessibilityIdentifier = "preeditLabel"
-        preedit.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        preedit.widthAnchor.constraint(equalToConstant: 42).isActive = true
         preeditLabel = preedit
         bar.addArrangedSubview(preedit)
 
@@ -277,7 +277,7 @@ final class KeyboardViewController: UIInputViewController {
         // 格子太窄英文只能截断，学不到东西。
         let cells = UIStackView()
         cells.axis = .horizontal
-        cells.spacing = 4
+        cells.spacing = 2
         cells.distribution = .fill
         for i in 0..<4 {
             cells.addArrangedSubview(makeCandidateCell(i))
@@ -292,10 +292,10 @@ final class KeyboardViewController: UIInputViewController {
         // 样式照系统键盘候选条右端的 ∨。
         let expand = UIButton(type: .system)
         expand.setImage(UIImage(systemName: "chevron.down",
-                                withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)),
+                                withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .medium)),
                         for: .normal)
         expand.tintColor = palette.secondaryText
-        expand.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        expand.widthAnchor.constraint(equalToConstant: 26).isActive = true
         expand.accessibilityIdentifier = "candidateExpand"
         expand.accessibilityLabel = "展开全部候选"
         expand.isHidden = true
@@ -324,7 +324,7 @@ final class KeyboardViewController: UIInputViewController {
             for (symbol, id, label, action) in entries {
                 let button = makeKeyButton(title: "", id: id, action: action)
                 button.setImage(UIImage(systemName: symbol,
-                                        withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .regular)),
+                                        withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)),
                                 for: .normal)
                 button.tintColor = palette.secondaryText
                 button.backgroundColor = .clear
@@ -506,12 +506,13 @@ final class KeyboardViewController: UIInputViewController {
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: cell.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: cell.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: cell.bottomAnchor),
+            stack.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            stack.heightAnchor.constraint(equalToConstant: 46 * geometryScale),
         ])
 
         let cand = UIButton(type: .system)
         cand.titleLabel?.font = .systemFont(ofSize: 18)
+        cand.heightAnchor.constraint(equalToConstant: 29 * geometryScale).isActive = true
         cand.titleLabel?.adjustsFontSizeToFitWidth = true
         cand.titleLabel?.minimumScaleFactor = 0.6
         cand.setTitleColor(palette.text, for: .normal)
@@ -539,7 +540,7 @@ final class KeyboardViewController: UIInputViewController {
         gloss.setTitleColor(palette.gloss, for: .normal)
         gloss.accessibilityIdentifier = "gloss_\(i)"
         gloss.tag = i
-        gloss.heightAnchor.constraint(equalToConstant: 19).isActive = true
+        gloss.heightAnchor.constraint(equalToConstant: 17 * geometryScale).isActive = true
         addPressedFeedback(to: gloss, updatesButtonBackground: false, highlight: { [weak self, weak cell] in
             cell?.backgroundColor = self?.palette.pressedKey
         }, restore: { [weak cell] in
@@ -569,6 +570,7 @@ final class KeyboardViewController: UIInputViewController {
         strip.accessibilityIdentifier = "commitStrip"
         strip.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(strip)
+        addStripDivider(to: strip)
         NSLayoutConstraint.activate([
             strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             strip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -118), // 右端让出候选栏工具区（112+边距），学习条不盖中英/剪贴/短语
@@ -588,11 +590,22 @@ final class KeyboardViewController: UIInputViewController {
             row.bottomAnchor.constraint(equalTo: strip.bottomAnchor),
         ])
         let label = UILabel()
-        label.text = sense.ipa.isEmpty
-            ? "\(word)  \(sense.text)"
-            : "\(word)  \(sense.text) \(sense.ipa)"
-        label.font = .systemFont(ofSize: 15, weight: .regular)
-        label.textColor = palette.text
+        let learningText = NSMutableAttributedString(
+            string: "\(word)  ",
+            attributes: [.foregroundColor: palette.text,
+                         .font: UIFont.systemFont(ofSize: 14, weight: .medium)])
+        learningText.append(NSAttributedString(
+            string: sense.text,
+            attributes: [.foregroundColor: palette.gloss,
+                         .font: UIFont.systemFont(ofSize: 13, weight: .regular)]))
+        if !sense.ipa.isEmpty {
+            learningText.append(NSAttributedString(
+                string: "  \(sense.ipa)",
+                attributes: [.foregroundColor: palette.secondaryText,
+                             .font: UIFont.systemFont(ofSize: 12, weight: .regular)]))
+        }
+        label.attributedText = learningText
+        label.accessibilityLabel = "\(word)，\(sense.text) \(sense.ipa)"
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.7
         label.accessibilityIdentifier = "commitStripLabel"
@@ -604,10 +617,11 @@ final class KeyboardViewController: UIInputViewController {
         }
         let star = UIButton(type: .system)
         let collected = engine.wordbookContains(chinese: word, english: sense.text)
-        star.setImage(UIImage(systemName: collected ? "star.fill" : "star"), for: .normal)
+        star.setImage(UIImage(systemName: collected ? "star.fill" : "star",
+                              withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)), for: .normal)
         star.tintColor = palette.secondaryText
         star.accessibilityLabel = collected ? "已收藏" : "收藏"
-        star.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        star.widthAnchor.constraint(equalToConstant: 32).isActive = true
         star.heightAnchor.constraint(equalToConstant: 34).isActive = true
         star.accessibilityIdentifier = "commitCollect"
         star.addAction(UIAction { [weak self] _ in
@@ -717,6 +731,7 @@ final class KeyboardViewController: UIInputViewController {
         strip.accessibilityIdentifier = "reverseLookupStrip"
         strip.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(strip)
+        addStripDivider(to: strip)
         NSLayoutConstraint.activate([
             strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             strip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -118), // 右端让出候选栏工具区（112+边距），学习条不盖中英/剪贴/短语
@@ -741,7 +756,7 @@ final class KeyboardViewController: UIInputViewController {
             : "\(match.typedForm) → \(match.english)"
         let title = NSMutableAttributedString(
             string: "\(displayedEnglish)  ",
-            attributes: [.foregroundColor: palette.gloss, .font: UIFont.systemFont(ofSize: 15, weight: .regular)])
+            attributes: [.foregroundColor: palette.gloss, .font: UIFont.systemFont(ofSize: 14, weight: .regular)])
         title.append(NSAttributedString(
             string: match.chinese,
             attributes: [.foregroundColor: palette.text, .font: UIFont.systemFont(ofSize: 16, weight: .regular)]))
@@ -772,7 +787,7 @@ final class KeyboardViewController: UIInputViewController {
         collect.setImage(UIImage(systemName: collected ? "star.fill" : "star"), for: .normal)
         collect.tintColor = palette.secondaryText
         collect.accessibilityLabel = collected ? "已收藏" : "收藏"
-        collect.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        collect.widthAnchor.constraint(equalToConstant: 32).isActive = true
         collect.heightAnchor.constraint(equalToConstant: 34).isActive = true
         collect.accessibilityIdentifier = "reverseLookupCollect"
         collect.addAction(UIAction { [weak self] _ in
@@ -865,6 +880,7 @@ final class KeyboardViewController: UIInputViewController {
         strip.accessibilityIdentifier = "idleStrip"
         strip.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(strip)
+        addStripDivider(to: strip)
         NSLayoutConstraint.activate([
             strip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             strip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -118), // 右端让出候选栏工具区（112+边距），学习条不盖中英/剪贴/短语
@@ -884,8 +900,17 @@ final class KeyboardViewController: UIInputViewController {
             row.bottomAnchor.constraint(equalTo: strip.bottomAnchor),
         ])
         let main = UIButton(type: .system)
-        main.setTitle(title, for: .normal)
-        main.titleLabel?.font = .systemFont(ofSize: 15, weight: .regular)
+        let idleText = NSMutableAttributedString(
+            string: title,
+            attributes: [.foregroundColor: palette.text,
+                         .font: UIFont.systemFont(ofSize: 14, weight: .regular)])
+        let englishRange = (title as NSString).range(of: english)
+        if englishRange.location != NSNotFound {
+            idleText.addAttribute(.foregroundColor, value: palette.gloss, range: englishRange)
+            idleText.addAttribute(.font, value: UIFont.systemFont(ofSize: 13, weight: .regular),
+                                  range: englishRange)
+        }
+        main.setAttributedTitle(idleText, for: .normal)
         main.titleLabel?.adjustsFontSizeToFitWidth = true
         main.titleLabel?.minimumScaleFactor = 0.7
         main.titleLabel?.lineBreakMode = .byTruncatingTail
@@ -922,12 +947,13 @@ final class KeyboardViewController: UIInputViewController {
 
     private func makeSpeakButton(word: String, identifier: String) -> UIButton {
         let button = UIButton(type: .system)
-        button.setImage(UIImage(systemName: "speaker.wave.2"), for: .normal)
-        button.tintColor = palette.text
+        button.setImage(UIImage(systemName: "speaker.wave.2",
+                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)), for: .normal)
+        button.tintColor = palette.secondaryText
         button.backgroundColor = .clear
         button.layer.cornerRadius = 5
-        button.widthAnchor.constraint(equalToConstant: 36).isActive = true
-        button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        button.widthAnchor.constraint(equalToConstant: 32).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 32).isActive = true
         button.accessibilityIdentifier = identifier
         button.accessibilityLabel = "朗读 \(word)"
         button.addAction(UIAction { [weak self] _ in
@@ -940,6 +966,19 @@ final class KeyboardViewController: UIInputViewController {
             if identifier == "commitSpeak" { self.restartCommitStripTimer() }
         }, for: .touchUpInside)
         return button
+    }
+
+    private func addStripDivider(to strip: UIView) {
+        let divider = UIView()
+        divider.backgroundColor = palette.border.withAlphaComponent(0.55)
+        divider.translatesAutoresizingMaskIntoConstraints = false
+        strip.addSubview(divider)
+        NSLayoutConstraint.activate([
+            divider.leadingAnchor.constraint(equalTo: strip.leadingAnchor),
+            divider.trailingAnchor.constraint(equalTo: strip.trailingAnchor),
+            divider.bottomAnchor.constraint(equalTo: strip.bottomAnchor),
+            divider.heightAnchor.constraint(equalToConstant: 0.5),
+        ])
     }
 
     // MARK: - 长按候选：释义详情面板
@@ -1586,7 +1625,8 @@ final class KeyboardViewController: UIInputViewController {
         b.accessibilityIdentifier = id
         addPressedFeedback(to: b)
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
-        // 单字键按下浮出放大预览（系统键盘式）；功能键不浮。
+        // 单字键按下即浮出放大预览（系统键盘式）；功能键不浮。
+        // 英文重音键按下先浮预览，长按变体条出现时再收掉。
         if popup, title.count == 1 {
             b.addAction(UIAction { [weak self, weak b] _ in
                 guard let self, let b else { return }
@@ -1632,31 +1672,42 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// 放大预览气泡：键上方居中浮出大字，左右不出键盘边界，
-    /// 第一行键的气泡会盖住候选栏一部分，和系统键盘一样。
-    /// 气泡不吃触摸，松手/滑出/重建键行时消失。
+    /// 按键放大预览采用圆角主体与下方收窄尖端，并限制在键盘左右边界内。
+    /// 气泡不吃触摸；具体触感与系统时序需真机比对。
     private func showKeyPopup(for button: UIButton, title: String) {
         hideKeyPopup()
         let keyFrame = button.convert(button.bounds, to: view)
         guard keyFrame.width > 0, view.bounds.width > 0 else { return }
-        let width = max(keyFrame.width + 12, 48)
-        let height: CGFloat = 54
+        let width = min(max(keyFrame.width + 16, 52), view.bounds.width - 8)
+        let height: CGFloat = 76
         let x = min(max(keyFrame.midX - width / 2, 4), view.bounds.width - width - 4)
-        let y = max(keyFrame.minY - height - 6, 2)
+        let y = max(keyFrame.minY - height, 2)
         let bubble = UIView(frame: CGRect(x: x, y: y, width: width, height: height))
-        bubble.backgroundColor = palette.key
-        bubble.layer.cornerRadius = min(7, width / 8)
+        bubble.backgroundColor = .clear
         bubble.layer.shadowColor = palette.keyShadow.cgColor
         bubble.layer.shadowOffset = CGSize(width: 0, height: 2)
-        bubble.layer.shadowRadius = 6
-        bubble.layer.shadowOpacity = 0.25
+        bubble.layer.shadowRadius = 3
+        bubble.layer.shadowOpacity = 0.32
+        let shape = UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: width, height: height - 12),
+                                 cornerRadius: min(9, width / 6))
+        let mid = width / 2
+        shape.move(to: CGPoint(x: mid - 9, y: height - 12))
+        shape.addLine(to: CGPoint(x: mid, y: height))
+        shape.addLine(to: CGPoint(x: mid + 9, y: height - 12))
+        shape.close()
+        let silhouette = CAShapeLayer()
+        silhouette.frame = bubble.bounds
+        silhouette.path = shape.cgPath
+        silhouette.fillColor = palette.key.cgColor
+        bubble.layer.insertSublayer(silhouette, at: 0)
+        bubble.layer.shadowPath = shape.cgPath
         bubble.isUserInteractionEnabled = false
         bubble.isAccessibilityElement = true
         bubble.accessibilityIdentifier = "keyPopup"
         bubble.accessibilityLabel = title
-        let label = UILabel(frame: bubble.bounds)
+        let label = UILabel(frame: CGRect(x: 0, y: 0, width: width, height: height - 15))
         label.text = title
-        label.font = .systemFont(ofSize: 34)
+        label.font = .systemFont(ofSize: 36, weight: .regular)
         label.textColor = palette.text
         label.textAlignment = .center
         bubble.addSubview(label)
@@ -1673,18 +1724,38 @@ final class KeyboardViewController: UIInputViewController {
         guard Self.accentVariants[String(letter)] != nil else { return }
         let gesture = UILongPressGestureRecognizer(target: self, action: #selector(accentLongPress(_:)))
         gesture.minimumPressDuration = 0.45
-        gesture.cancelsTouchesInView = false
+        gesture.allowableMovement = 1000
+        gesture.cancelsTouchesInView = true
         button.addGestureRecognizer(gesture)
     }
 
     @objc private func accentLongPress(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, mode == .english,
+        guard mode == .english,
               let button = gesture.view as? UIButton,
               let title = button.accessibilityIdentifier?.replacingOccurrences(of: "key_", with: ""),
               let variants = Self.accentVariants[title] else { return }
-        didLongPressAccent = true
-        hideKeyPopup()
-        showAccentVariantPanel(variants, above: button)
+        switch gesture.state {
+        case .began:
+            didLongPressAccent = true
+            hideKeyPopup()
+            showAccentVariantPanel(variants, above: button)
+        case .changed:
+            updateAccentVariantSelection(at: gesture.location(in: view))
+        case .ended:
+            if let selected = selectedAccentVariant(at: gesture.location(in: view)),
+               let value = selected.accessibilityLabel {
+                selectAccentVariant(value)
+            } else {
+                // 没滑到变体上就松手：变体条保留，可再点选；
+                // 抑制标记清掉，免得吞掉下一个正常字母。
+                didLongPressAccent = false
+            }
+        case .cancelled, .failed:
+            didLongPressAccent = false
+            hideAccentVariantPanel()
+        default:
+            break
+        }
     }
 
     private func showAccentVariantPanel(_ variants: [String], above button: UIButton) {
@@ -1725,6 +1796,25 @@ final class KeyboardViewController: UIInputViewController {
         panel.addSubview(row)
         view.addSubview(panel)
         accentVariantPanel = panel
+    }
+
+    private func selectedAccentVariant(at point: CGPoint) -> UIButton? {
+        guard let panel = accentVariantPanel else { return nil }
+        let buttons = panel.subviews.compactMap { $0 as? UIStackView }
+            .first?.arrangedSubviews.compactMap { $0 as? UIButton } ?? []
+        let localPoint = panel.convert(point, from: view)
+        return buttons.first { $0.frame.contains(localPoint) }
+    }
+
+    private func updateAccentVariantSelection(at point: CGPoint) {
+        guard let panel = accentVariantPanel else { return }
+        let buttons = panel.subviews.compactMap { $0 as? UIStackView }
+            .first?.arrangedSubviews.compactMap { $0 as? UIButton } ?? []
+        let selected = selectedAccentVariant(at: point)
+        for button in buttons {
+            button.backgroundColor = button === selected ? palette.pressedKey : .clear
+        }
+        panel.accessibilityValue = selected?.accessibilityLabel
     }
 
     private func selectAccentVariant(_ value: String) {
