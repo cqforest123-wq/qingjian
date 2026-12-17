@@ -113,7 +113,7 @@ final class QingjianUITests: XCTestCase {
         let masteredElement = app.staticTexts["wordbookStatsMastered"]
         XCTAssertTrue(scrollIntoView(masteredElement, in: app), "已掌握数应可见")
         let mastered = Int(masteredElement.label) ?? -1
-        let stageElements = (0..<4).map { app.staticTexts["wordbookStatsStage\($0)"] }
+        let stageElements = (0..<5).map { app.staticTexts["wordbookStageDistribution\($0)"] }
         var stageCounts: [Int] = []
         for (index, element) in stageElements.enumerated() {
             XCTAssertTrue(scrollIntoView(element, in: app), "第\(index)档位数字应可见")
@@ -123,7 +123,7 @@ final class QingjianUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(mastered, 1, "种子已掌握词应计入已掌握")
         XCTAssertEqual(due + notDue + mastered, totalCount,
                        "到期+未到期+已掌握必须等于总数")
-        XCTAssertEqual(stageCounts.reduce(0, +), totalCount, "各档位之和必须等于总数")
+        XCTAssertEqual(stageCounts.reduce(0, +), totalCount, "各档位加已掌握之和必须等于总数")
         let weekly = app.staticTexts["近 7 天复习周报"]
         XCTAssertTrue(scrollIntoView(weekly, in: app), "复习周报应位于生词统计页下方")
         let weeklyTotal = app.staticTexts["weeklyReviewTotal"]
@@ -155,6 +155,26 @@ final class QingjianUITests: XCTestCase {
         let firstRow = app.descendants(matching: .any)["wordbookPOS0"]
         XCTAssertTrue(scrollIntoView(firstRow, in: app), "种子词条应至少显示一行词性分布")
         XCTAssertTrue(firstRow.exists)
+    }
+
+    func testWordbookStatisticsShowsStageDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["复习档位分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app), "复习档位分布应位于统计概况之后")
+        let firstRow = app.descendants(matching: .any)["wordbookStageDistribution0"]
+        XCTAssertTrue(scrollIntoView(firstRow, in: app), "种子词条应显示第0档分布")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "第0档（新词或重排")).firstMatch.exists, "第0档应使用简体中文文案")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "%")).firstMatch.exists, "档位行应显示占比")
+        let masteredRow = app.descendants(matching: .any)["wordbookStageDistribution4"]
+        XCTAssertTrue(scrollIntoView(masteredRow, in: app), "分布应单列已掌握桶")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "已掌握")).firstMatch.exists)
     }
 
     func testWordbookStatisticsShowsCollectMonthDistribution() throws {
