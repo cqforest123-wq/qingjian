@@ -130,6 +130,41 @@ final class QingjianUITests: XCTestCase {
         add(shot)
     }
 
+    func testWordbookDueForecastReconciles() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_FORECAST"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let due = app.staticTexts["wordbookForecast0"]
+        let tomorrow = app.staticTexts["wordbookForecast1"]
+        let later = app.staticTexts["wordbookForecast7"]
+        let mastered = app.staticTexts["wordbookStatsMastered"]
+        XCTAssertTrue(scrollIntoView(mastered, in: app), "已掌握数应可见")
+        XCTAssertEqual(Int(mastered.label), 1, "已掌握种子虽然到期也不进入任何预报桶")
+        for (name, element) in [("已到期", due), ("明天", tomorrow)] {
+            XCTAssertTrue(scrollIntoView(element, in: app), "\(name)预报数字应可见")
+        }
+        XCTAssertEqual(Int(due.label), 1)
+        XCTAssertEqual(Int(tomorrow.label), 1)
+        // 预报最后一行在折叠线下，List 懒加载：小步上拖逐段找，
+        // 大步 scrollIntoView 会整段跳过未渲染的行（2026-12-17 实证）。
+        let window = app.windows.firstMatch
+        for _ in 0..<8 where !later.exists {
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            usleep(300_000)
+        }
+        XCTAssertTrue(later.exists, "七天以后预报数字应可见")
+        XCTAssertEqual(Int(later.label), 1)
+        XCTAssertEqual((Int(due.label) ?? 0) + (Int(tomorrow.label) ?? 0)
+                       + (Int(later.label) ?? 0), 3, "三条未掌握种子应全部进入预报")
+    }
+
     func testWordbookStatusFilterReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
@@ -198,7 +233,8 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
         statsLink.tap()
         let lookupCount = app.staticTexts["footprintLookups"]
-        XCTAssertTrue(lookupCount.waitForExistence(timeout: 5))
+        // 统计页新增未来7天到期节后足迹区在折叠线下，须滚动定位
+        XCTAssertTrue(scrollIntoView(lookupCount, in: app), "查词次数应可滚动定位")
         let afterTap = Int(lookupCount.label) ?? 0
         XCTAssertGreaterThan(afterTap, 0)
         app.terminate()
@@ -207,7 +243,8 @@ final class QingjianUITests: XCTestCase {
                        "同日重启后每日一词应保持一致")
         XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
         statsLink.tap()
-        XCTAssertEqual(Int(app.staticTexts["footprintLookups"].label) ?? 0, afterTap,
+        XCTAssertTrue(scrollIntoView(lookupCount, in: app), "重启后查词次数应可滚动定位")
+        XCTAssertEqual(Int(lookupCount.label) ?? 0, afterTap,
                        "学习足迹应在重启后保留")
     }
 

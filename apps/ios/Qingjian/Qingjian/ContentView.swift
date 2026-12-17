@@ -598,6 +598,11 @@ struct ContentView: View {
                     Self.didSeedReview = true
                     QingjianEngine.shared.wordbookSeedReviewDemo()
                 }
+                if ProcessInfo.processInfo.environment["QINGJIAN_SEED_FORECAST"] == "1",
+                   !Self.didSeedReview {
+                    Self.didSeedReview = true
+                    QingjianEngine.shared.wordbookSeedDueForecastDemo()
+                }
                 // UI 测试种子：从 App 进程内写系统剪贴板，验键盘扩展收录
                 // （测试进程写 UIPasteboard 同步不进模拟器，Release 不带）
                 if ProcessInfo.processInfo.environment["QINGJIAN_SEED_CLIPBOARD"] == "1" {
@@ -866,6 +871,10 @@ struct WordbookStatisticsView: View {
         QingjianEngine.wordbookStatistics(entries, now: now)
     }
 
+    private var forecast: [Int] {
+        QingjianEngine.wordbookDueForecast(entries, now: now)
+    }
+
     var body: some View {
         List {
             if stats.total == 0 {
@@ -884,6 +893,16 @@ struct WordbookStatisticsView: View {
                     Text(stats.nextDueAt.map(Self.dateText) ?? "目前没有尚未到期的生词")
                         .accessibilityIdentifier("wordbookStatsNextDue")
                 }
+            }
+            Section {
+                ForEach(0..<8, id: \.self) { index in
+                    valueRow(Self.forecastLabel(index, now: now), value: forecast[index],
+                             id: "wordbookForecast\(index)")
+                }
+                Text("预报按当前到期日统计，复习后到期日会顺延；不推送、不打卡。")
+                    .font(.footnote)
+            } header: {
+                Text("未来 7 天到期")
             }
             Section("学习足迹") {
                 Text("查词数只统计主 App 内主动查看词条的次数；键盘扩展中的长按查词不计入。收藏与复习统计主 App 和键盘可达的成功写入动作。无推送、无连续打卡。")
@@ -948,6 +967,25 @@ struct WordbookStatisticsView: View {
             }
             return (QingjianEngine.footprintDayKey(date), formatter.string(from: date))
         }
+    }
+
+    private static func forecastLabel(_ index: Int, now: Date) -> String {
+        switch index {
+        case 0: return "已到期（含逾期）"
+        case 1: return "明天 \(forecastDate(1, now: now))"
+        case 2: return "后天 \(forecastDate(2, now: now))"
+        case 7: return "7 天以后"
+        default: return forecastDate(index, now: now)
+        }
+    }
+
+    private static func forecastDate(_ offset: Int, now: Date) -> String {
+        let calendar = Calendar.current
+        let date = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)) ?? now
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return formatter.string(from: date)
     }
 }
 

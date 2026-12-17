@@ -1105,6 +1105,20 @@ final class QingjianEngine {
                                   stages: stages, nextDueAt: next, savedLastSevenDays: recent)
     }
 
+    /// 按自然日统计未掌握生词的到期预报；桶依次为逾期/今天、明天至第六天、七天以后。
+    static func wordbookDueForecast(_ entries: [WordbookEntry], now: Date,
+                                    calendar: Calendar = .current) -> [Int] {
+        var buckets = Array(repeating: 0, count: 8)
+        let today = calendar.startOfDay(for: now)
+        for entry in entries where !entry.mastered {
+            let dueDay = calendar.startOfDay(for: entry.dueAt)
+            let difference = calendar.dateComponents([.day], from: today, to: dueDay).day ?? 0
+            let bucket = difference <= 0 ? 0 : (difference <= 6 ? difference : 7)
+            buckets[bucket] += 1
+        }
+        return buckets
+    }
+
     /// 生词本文件（按学习语言分开：英语沿用既有 `wordbook.tsv` 不迁移，
     /// 其他语言 `wordbook-<语言>.tsv`；App Group 共享时键盘收藏、
     /// 主 App 立刻看得到；拿不到学习目录时为 nil）。
@@ -1301,6 +1315,24 @@ final class QingjianEngine {
             savedAt: now.addingTimeInterval(-30 * 86400),
             reviewStage: 3, nextReviewAt: now.addingTimeInterval(-86400),
             mastered: true)]
+        _ = wordbookSave(entries)
+    }
+
+    /// 预报 UI 测试专用种子，覆盖已到期、明天、七天以后与已掌握。
+    func wordbookSeedDueForecastDemo(now: Date = Date(), calendar: Calendar = .current) {
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))!
+        }
+        let entries = [
+            WordbookEntry(chinese: "你好", english: "hello", ipa: "/həˈloʊ/", pos: "int.",
+                          savedAt: day(-2), nextReviewAt: day(-1)),
+            WordbookEntry(chinese: "谢谢", english: "thank", ipa: "/θæŋk/", pos: "v.",
+                          savedAt: now, nextReviewAt: day(1)),
+            WordbookEntry(chinese: "早安", english: "morning", ipa: "/ˈmɔːrnɪŋ/", pos: "n.",
+                          savedAt: now, nextReviewAt: day(7)),
+            WordbookEntry(chinese: "再见", english: "bye", ipa: "/baɪ/", pos: "int.",
+                          savedAt: day(-30), nextReviewAt: day(-1), mastered: true)
+        ]
         _ = wordbookSave(entries)
     }
 
