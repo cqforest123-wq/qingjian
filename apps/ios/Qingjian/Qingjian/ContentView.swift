@@ -1032,6 +1032,10 @@ struct WordbookStatisticsView: View {
         ReviewWeeklyReport.make(entries: entries, footprint: footprint, now: now)
     }
 
+    private var posDistribution: WordbookPOSDistribution {
+        WordbookPOSDistribution(entries: entries)
+    }
+
     var body: some View {
         List {
             if stats.total == 0 {
@@ -1114,6 +1118,25 @@ struct WordbookStatisticsView: View {
                 ForEach(QingjianEngine.reviewIntervalsDays.indices, id: \.self) { stage in
                     valueRow("档位 \(stage)（间隔 \(QingjianEngine.reviewIntervalsDays[stage]) 天）",
                              value: stats.stages[stage], id: "wordbookStatsStage\(stage)")
+                }
+            }
+            Section("词性分布") {
+                if posDistribution.rows.isEmpty {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(posDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookPOS\(item.offset)")
+                    }
                 }
             }
         }

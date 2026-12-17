@@ -141,6 +141,22 @@ final class QingjianUITests: XCTestCase {
         add(shot)
     }
 
+    func testWordbookStatisticsShowsPOSDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["词性分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app), "词性分布应位于掌握分布之后")
+        let firstRow = app.descendants(matching: .any)["wordbookPOS0"]
+        XCTAssertTrue(scrollIntoView(firstRow, in: app), "种子词条应至少显示一行词性分布")
+        XCTAssertTrue(firstRow.exists)
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
