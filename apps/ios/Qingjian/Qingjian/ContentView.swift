@@ -966,6 +966,17 @@ private struct ActivityShareView: UIViewControllerRepresentable {
 /// 再点认识/不认识推进间隔。不认识的本轮末尾再出现一次。
 /// 无到期词时明说，并给出下一批到期日（有的话）。不推送、不打卡。
 struct ReviewView: View {
+    private struct UndoStep {
+        let snapshot: QingjianEngine.WordbookEntry
+        let reviewedAt: Date
+        let answer: Answer
+        let requeued: Bool
+    }
+
+    private enum Answer {
+        case known, unknown, mastered
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var queue: [QingjianEngine.WordbookEntry] = []
     @State private var index = 0
@@ -977,6 +988,7 @@ struct ReviewView: View {
     @State private var loaded = false
     @State private var nextDueAt: Date?
     @State private var totalCount = 0
+    @State private var undoStep: UndoStep?
 
     private var current: QingjianEngine.WordbookEntry? {
         index < queue.count ? queue[index] : nil
@@ -990,6 +1002,7 @@ struct ReviewView: View {
                 emptyState
             } else if let entry = current {
                 card(entry)
+                undoButton
             } else {
                 doneState
             }
@@ -1099,12 +1112,29 @@ struct ReviewView: View {
             Button("返回") { dismiss() }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("reviewBack")
+            undoButton
+        }
+    }
+
+    @ViewBuilder
+    private var undoButton: some View {
+        if undoStep != nil {
+            Button("撤销上一步", action: undoLastAnswer)
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("reviewUndo")
         }
     }
 
     private func answer(_ entry: QingjianEngine.WordbookEntry, known: Bool) {
-        _ = QingjianEngine.shared.wordbookReview(
-            chinese: entry.chinese, english: entry.english, known: known)
+        let engine = QingjianEngine.shared
+        guard let snapshot = engine.wordbookEntries().first(where: { $0.id == entry.id }) else { return }
+        let reviewedAt = Date()
+        guard engine.wordbookReview(
+            chinese: entry.chinese, english: entry.english, known: known, now: reviewedAt) != nil
+        else { return }
+        undoStep = UndoStep(snapshot: snapshot, reviewedAt: reviewedAt,
+                            answer: known ? .known : .unknown,
+                            requeued: !known && !requeued.contains(entry.id))
         if known {
             knownCount += 1
         } else {
@@ -1120,12 +1150,39 @@ struct ReviewView: View {
     }
 
     private func markMastered(_ entry: QingjianEngine.WordbookEntry) {
-        _ = QingjianEngine.shared.wordbookSetMastered(
+        let engine = QingjianEngine.shared
+        guard let snapshot = engine.wordbookEntries().first(where: { $0.id == entry.id }) else { return }
+        let reviewedAt = Date()
+        guard engine.wordbookSetMastered(
             chinese: entry.chinese, english: entry.english,
-            mastered: true, recordReview: true)
+            mastered: true, recordReview: true, now: reviewedAt) != nil else { return }
+        undoStep = UndoStep(snapshot: snapshot, reviewedAt: reviewedAt,
+                            answer: .mastered, requeued: false)
         masteredCount += 1
         flipped = false
         index += 1
+    }
+
+    private func undoLastAnswer() {
+        guard let step = undoStep,
+              QingjianEngine.shared.wordbookRestore(step.snapshot,
+                                                    reviewedAt: step.reviewedAt)
+        else { return }
+        switch step.answer {
+        case .known: knownCount = max(0, knownCount - 1)
+        case .unknown: unknownCount = max(0, unknownCount - 1)
+        case .mastered: masteredCount = max(0, masteredCount - 1)
+        }
+        if step.requeued {
+            if let requeuedIndex = queue.lastIndex(where: { $0.id == step.snapshot.id }) {
+                queue.remove(at: requeuedIndex)
+            }
+            requeued.remove(step.snapshot.id)
+        }
+        if index > 0 { index -= 1 }
+        if queue.indices.contains(index) { queue[index] = step.snapshot }
+        flipped = true
+        undoStep = nil
     }
 }
 

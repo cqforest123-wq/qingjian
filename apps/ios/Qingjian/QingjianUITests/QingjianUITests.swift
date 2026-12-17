@@ -940,6 +940,47 @@ final class QingjianUITests: XCTestCase {
                       "复习后到期数应归零：\(linkAfter.label)")
     }
 
+    /// 种子只有「你好」一张到期卡；撤销认识后改答不认识，回炉再答认识。
+    /// 最终同一张卡答过两次，汇总应为认识 1、不认识 1、已掌握 0。
+    func testReviewUndoLastAnswer() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let link = app.buttons["reviewEntryLink"]
+        XCTAssertTrue(scrollIntoView(link, in: app), "复习入口没找到或未滚动到安全区")
+        XCTAssertTrue(link.label.contains("1 个"), "种子应只有一张到期卡：\(link.label)")
+        link.tap()
+
+        let card = app.buttons["reviewCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "复习卡片没出现")
+        card.tap()
+        XCTAssertTrue(app.staticTexts["reviewEnglish"].waitForExistence(timeout: 5), "翻面失败")
+        app.buttons["reviewKnown"].tap()
+        XCTAssertTrue(app.staticTexts["reviewDone"].waitForExistence(timeout: 5), "认识后应完成本轮")
+        let undo = app.buttons["reviewUndo"]
+        XCTAssertTrue(undo.exists, "完成页应显示撤销按钮")
+        undo.tap()
+
+        XCTAssertEqual(app.staticTexts["reviewChinese"].label, "你好", "撤销后应回到原卡")
+        XCTAssertTrue(app.staticTexts["reviewEnglish"].exists, "撤销后卡片应保持翻面")
+        XCTAssertFalse(app.buttons["reviewUndo"].exists, "撤销后按钮应消失")
+        app.buttons["reviewUnknown"].tap()
+        XCTAssertTrue(app.staticTexts["reviewChinese"].waitForExistence(timeout: 5), "不认识后应回炉")
+        card.tap()
+        XCTAssertTrue(app.staticTexts["reviewEnglish"].waitForExistence(timeout: 5), "回炉卡翻面失败")
+        app.buttons["reviewKnown"].tap()
+
+        XCTAssertTrue(app.staticTexts["reviewDone"].waitForExistence(timeout: 5), "回炉答题后应完成本轮")
+        let summary = app.staticTexts["reviewDoneSummary"]
+        XCTAssertTrue(summary.label.contains("共答 2 张卡")
+                      && summary.label.contains("认识 1 个")
+                      && summary.label.contains("不认识 1 个")
+                      && summary.label.contains("已掌握 0 个"),
+                      "汇总应反映撤销后的两次有效作答：\(summary.label)")
+        XCTAssertTrue(app.buttons["reviewUndo"].exists, "完成页应保留最近一步撤销")
+    }
+
     /// 生词复习标记掌握：种子到期词翻卡后点「已掌握」，本轮结束且汇总
     /// 对账（共答 1 张：已掌握 1）；回生词本到期归零、列表有已掌握徽章，
     /// 统计已掌握至少 2（种子再见 + 本次你好）。

@@ -475,7 +475,8 @@ final class QingjianEngine {
 
     enum FootprintAction { case lookup, save, review }
 
-    func recordFootprint(_ action: FootprintAction, now: Date = Date()) {
+    @discardableResult
+    func recordFootprint(_ action: FootprintAction, now: Date = Date()) -> Bool {
         var value = footprint()
         let key = Self.footprintDayKey(now)
         var counts = value.daily[key] ?? LearningFootprint.Day()
@@ -491,13 +492,19 @@ final class QingjianEngine {
             counts.reviews += 1
         }
         value.daily[key] = counts
-        saveFootprint(value)
+        return saveFootprint(value)
     }
 
-    private func saveFootprint(_ value: LearningFootprint) {
+    @discardableResult
+    private func saveFootprint(_ value: LearningFootprint) -> Bool {
         guard let path = footprintPath,
-              let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
+              let data = try? JSONEncoder().encode(value) else { return false }
+        do {
+            try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     static func footprintDayKey(_ date: Date) -> String {
@@ -1184,6 +1191,39 @@ final class QingjianEngine {
         }
     }
 
+    /// 撤销一次复习：按中英文定位并整条替换为答题前快照，再回退对应日期的足迹。
+    /// 条目不存在或任一落盘失败返回 false；失败时尽量恢复答题后的条目状态。
+    @discardableResult
+    func wordbookRestore(_ snapshot: WordbookEntry, reviewedAt: Date) -> Bool {
+        var entries = wordbookEntries()
+        guard let index = entries.firstIndex(where: {
+            $0.chinese == snapshot.chinese
+                && $0.english.lowercased() == snapshot.english.lowercased()
+        }) else { return false }
+        let answeredEntry = entries[index]
+        entries[index] = snapshot
+        guard wordbookSave(entries) else { return false }
+
+        var value = footprint()
+        let dayKey = Self.footprintDayKey(reviewedAt)
+        var day = value.daily[dayKey] ?? LearningFootprint.Day()
+        value.reviews = max(0, value.reviews - 1)
+        day.reviews = max(0, day.reviews - 1)
+        value.daily[dayKey] = day
+        guard saveFootprint(value) else {
+            var rollback = wordbookEntries()
+            if let rollbackIndex = rollback.firstIndex(where: {
+                $0.chinese == answeredEntry.chinese
+                    && $0.english.lowercased() == answeredEntry.english.lowercased()
+            }) {
+                rollback[rollbackIndex] = answeredEntry
+                _ = wordbookSave(rollback)
+            }
+            return false
+        }
+        return true
+    }
+
     /// 已到期的生词，按到期时间先后（最久没复习的在最前）。
     func wordbookDueEntries(now: Date = Date()) -> [WordbookEntry] {
         wordbookEntries().filter { !$0.mastered && $0.isDue(now: now) }
@@ -1205,9 +1245,14 @@ final class QingjianEngine {
         guard let i = entries.firstIndex(where: {
             $0.chinese == chinese && $0.english.lowercased() == english.lowercased()
         }) else { return nil }
+        let original = entries[i]
         entries[i].mastered = mastered
         guard wordbookSave(entries) else { return nil }
-        if recordReview { recordFootprint(.review, now: now) }
+        if recordReview && !recordFootprint(.review, now: now) {
+            entries[i] = original
+            _ = wordbookSave(entries)
+            return nil
+        }
         return entries[i]
     }
 
@@ -1220,6 +1265,7 @@ final class QingjianEngine {
         guard let i = entries.firstIndex(where: {
             $0.chinese == chinese && $0.english.lowercased() == english.lowercased()
         }) else { return nil }
+        let original = entries[i]
         if known {
             entries[i].reviewStage = min(entries[i].reviewStage + 1,
                                          Self.reviewIntervalsDays.count - 1)
@@ -1229,7 +1275,11 @@ final class QingjianEngine {
         let days = Self.reviewIntervalsDays[entries[i].reviewStage]
         entries[i].nextReviewAt = now.addingTimeInterval(Double(days) * 86400)
         guard wordbookSave(entries) else { return nil }
-        recordFootprint(.review, now: now)
+        guard recordFootprint(.review, now: now) else {
+            entries[i] = original
+            _ = wordbookSave(entries)
+            return nil
+        }
         return entries[i]
     }
 
