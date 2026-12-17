@@ -1036,6 +1036,10 @@ struct WordbookStatisticsView: View {
         WordbookPOSDistribution(entries: entries)
     }
 
+    private var collectMonthDistribution: WordbookCollectMonthDistribution {
+        WordbookCollectMonthDistribution(entries: entries, now: now)
+    }
+
     var body: some View {
         List {
             if stats.total == 0 {
@@ -1136,6 +1140,25 @@ struct WordbookStatisticsView: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("wordbookPOS\(item.offset)")
+                    }
+                }
+            }
+            Section("收藏月份分布") {
+                if collectMonthDistribution.rows.isEmpty {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(collectMonthDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookCollectMonth\(item.offset)")
                     }
                 }
             }

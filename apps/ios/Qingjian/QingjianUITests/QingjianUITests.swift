@@ -157,6 +157,36 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.exists)
     }
 
+    func testWordbookStatisticsShowsCollectMonthDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["收藏月份分布"]
+        let window = app.windows.firstMatch
+        for _ in 0..<16 where !section.exists {
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            usleep(300_000)
+        }
+        XCTAssertTrue(scrollIntoView(section, in: app), "收藏月份分布应位于词性分布之后")
+        let firstRow = app.descendants(matching: .any)["wordbookCollectMonth0"]
+        if !firstRow.exists {
+            for _ in 0..<8 where !firstRow.exists {
+                let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+                let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+                start.press(forDuration: 0.05, thenDragTo: end)
+                usleep(300_000)
+            }
+        }
+        XCTAssertTrue(firstRow.exists, "收藏月份分布应显示第一行")
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
