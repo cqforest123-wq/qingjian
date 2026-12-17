@@ -5,6 +5,15 @@ import UniformTypeIdentifiers
 /// 容器 App 最小功能：放数据说明、开关页（自检）、调试输入框。
 /// 真正的打字在键盘扩展里；这里的输入框用来在模拟器里调出键盘。
 struct ContentView: View {
+    private enum WordbookSort: String, CaseIterable, Identifiable {
+        case newest = "最新收藏"
+        case oldest = "最早收藏"
+        case dueFirst = "到期优先"
+        case englishAZ = "英文 A–Z"
+
+        var id: String { rawValue }
+    }
+
     private enum WordbookFilter: String, CaseIterable, Identifiable {
         case all = "全部"
         case due = "到期"
@@ -48,6 +57,7 @@ struct ContentView: View {
     @State private var wordbook: [QingjianEngine.WordbookEntry] = []
     @State private var wordbookSearch = ""
     @State private var wordbookFilter: WordbookFilter = .all
+    @AppStorage("wordbookSort") private var wordbookSort = WordbookSort.newest
     @State private var exportFileURL: URL?
     @State private var wordbookImportMessage = ""
     @State private var showWordbookFileImport = false
@@ -83,10 +93,33 @@ struct ContentView: View {
             }
         }
         let q = wordbookSearch.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return byStatus }
-        return byStatus.filter {
+        let searched = q.isEmpty ? byStatus : byStatus.filter {
             $0.chinese.contains(q) || $0.english.lowercased().contains(q.lowercased())
         }
+        return searched.sorted(by: wordbookSortsBefore)
+    }
+
+    private func wordbookSortsBefore(
+        _ lhs: QingjianEngine.WordbookEntry,
+        _ rhs: QingjianEngine.WordbookEntry
+    ) -> Bool {
+        switch wordbookSort {
+        case .newest:
+            if lhs.savedAt != rhs.savedAt { return lhs.savedAt > rhs.savedAt }
+        case .oldest:
+            if lhs.savedAt != rhs.savedAt { return lhs.savedAt < rhs.savedAt }
+        case .dueFirst:
+            if lhs.mastered != rhs.mastered { return !lhs.mastered }
+            if lhs.dueAt != rhs.dueAt { return lhs.dueAt < rhs.dueAt }
+        case .englishAZ:
+            let lhsEnglish = lhs.english.lowercased()
+            let rhsEnglish = rhs.english.lowercased()
+            if lhsEnglish != rhsEnglish { return lhsEnglish < rhsEnglish }
+        }
+
+        if lhs.savedAt != rhs.savedAt { return lhs.savedAt > rhs.savedAt }
+        if lhs.chinese != rhs.chinese { return lhs.chinese < rhs.chinese }
+        return lhs.english.lowercased() < rhs.english.lowercased()
     }
 
     var body: some View {
@@ -444,7 +477,7 @@ struct ContentView: View {
                     }
                 }
                 Section("生词本") {
-                    Text("打字时长按候选，在释义旁点☆收藏，中文+英文+音标存这里，共 \(wordbook.count) 条（已掌握 \(wordbookMasteredCount) 条），新收藏在最前。收藏后 1 天到期复习，认识依次隔 3、7、15 天，不认识回到 1 天；复习卡点「已掌握」就退出队列，长按列表条目可改回。想起来就翻，不推送、不打卡。")
+                    Text("打字时长按候选，在释义旁点☆收藏，中文+英文+音标存这里，共 \(wordbook.count) 条（已掌握 \(wordbookMasteredCount) 条），默认新收藏在最前，可切换排序。收藏后 1 天到期复习，认识依次隔 3、7、15 天，不认识回到 1 天；复习卡点「已掌握」就退出队列，长按列表条目可改回。想起来就翻，不推送、不打卡。")
                         .font(.footnote)
                     NavigationLink {
                         ReviewView()
@@ -472,6 +505,13 @@ struct ContentView: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("wordbookFilterPicker")
+                    Picker("排序", selection: $wordbookSort) {
+                        ForEach(WordbookSort.allCases) { sort in
+                            Text(sort.rawValue).tag(sort)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("wordbookSortPicker")
                     Text("\(wordbookFiltered.count) / 共 \(wordbook.count) 条")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

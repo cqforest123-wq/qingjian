@@ -221,6 +221,65 @@ final class QingjianUITests: XCTestCase {
         XCTAssertEqual(summary.label, "3 / 共 3 条", "全部应与生词本总数相等")
     }
 
+    func testWordbookSortOrders() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+
+        let picker = app.buttons["wordbookSortPicker"]
+        XCTAssertTrue(scrollIntoView(picker, in: app), "生词本排序器应可见")
+        let summary = app.staticTexts["wordbookFilterSummary"]
+        let thanks = app.staticTexts["谢谢"]
+        let bye = app.staticTexts["再见"]
+
+        func helloEntry() -> XCUIElement {
+            let predicate = NSPredicate(format: "label == %@", "你好")
+            let hellos = app.staticTexts.matching(predicate)
+            return hellos.element(boundBy: max(0, hellos.count - 1))
+        }
+
+        func reveal(_ entry: XCUIElement) -> Bool {
+            for _ in 0..<8 where !entry.exists {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.25, thenDragTo: end)
+                usleep(200_000)
+            }
+            return entry.exists
+        }
+
+        func selectSort(_ name: String) {
+            XCTAssertTrue(scrollIntoView(picker, in: app), "排序器应可重新定位")
+            picker.tap()
+            let option = app.buttons[name]
+            XCTAssertTrue(option.waitForExistence(timeout: 5), "应显示排序选项：\(name)")
+            option.tap()
+            XCTAssertTrue(summary.waitForExistence(timeout: 5))
+            XCTAssertEqual(summary.label, "3 / 共 3 条")
+        }
+
+        func assertOrder(_ entries: [XCUIElement], message: String) {
+            for entry in entries {
+                XCTAssertTrue(reveal(entry), "应能找到条目：\(entry.label)")
+            }
+            let positions = entries.map { $0.frame.minY }
+            XCTAssertEqual(positions, positions.sorted(), message)
+        }
+
+        selectSort("最新收藏")
+        assertOrder([thanks, helloEntry(), bye], message: "最新收藏应按收藏时间降序")
+
+        selectSort("最早收藏")
+        assertOrder([bye, helloEntry(), thanks], message: "最早收藏应按收藏时间升序")
+
+        selectSort("到期优先")
+        assertOrder([helloEntry(), thanks, bye], message: "到期优先应按到期时间排序且已掌握沉底")
+
+        selectSort("英文 A–Z")
+        assertOrder([bye, helloEntry(), thanks], message: "英文 A–Z 应按英文小写升序")
+    }
+
     func testWordbookEntryDetailAndReset() throws {
         let app = XCUIApplication()
         app.terminate()
