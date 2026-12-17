@@ -1040,6 +1040,10 @@ struct WordbookStatisticsView: View {
         WordbookCollectMonthDistribution(entries: entries, now: now)
     }
 
+    private var wordLengthDistribution: WordbookWordLengthDistribution {
+        WordbookWordLengthDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1184,6 +1188,40 @@ struct WordbookStatisticsView: View {
                         .accessibilityIdentifier("wordbookCollectMonth\(item.offset)")
                     }
                 }
+            }
+            Section("英文词长分布") {
+                if wordLengthDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(wordLengthDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookWordLength\(item.offset)")
+                    }
+                    if wordLengthDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（无英文字母）")
+                            Spacer()
+                            Text("\(wordLengthDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", wordLengthDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookWordLengthAnomaly")
+                    }
+                }
+                Text("只数英文字母，连字符、空格不计；无英文字母的条目单独列为异常。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .navigationTitle("复习统计")

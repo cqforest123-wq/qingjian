@@ -207,6 +207,22 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.exists, "收藏月份分布应显示第一行")
     }
 
+    func testWordbookStatisticsShowsWordLengthDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文词长分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app), "英文词长分布 Section 应可见")
+        let fourToFiveLetters = app.descendants(matching: .any)["wordbookWordLength1"]
+        XCTAssertTrue(scrollIntoView(fourToFiveLetters, in: app), "hello 与 thank 应计入 4–5 个字母桶")
+        XCTAssertTrue(fourToFiveLetters.exists)
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
