@@ -5,6 +5,10 @@
 可选的「网盘：[名称](链接)」一行放 GitHub 下载不方便时的网盘地址，官网单独显示成按钮，不算更新条目。
 发版时 CI 从这里取该版本的说明写进 GitHub Release，并汇总成官网下载页用的 `releases.json`（`tools/release/releases_json.py`）。
 
+## iOS 0.3.54 · 未发布 · stable
+
+- 生词本导入支持带明确中英文表头的通用 TSV / CSV 词表，并兼容 UTF-8 BOM
+
 ## iOS 0.3.53 · 未发布 · stable
 
 - 生词本可按到期、待复习、已掌握筛选，找词更快

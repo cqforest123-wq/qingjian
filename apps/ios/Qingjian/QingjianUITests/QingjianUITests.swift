@@ -2188,6 +2188,58 @@ final class QingjianUITests: XCTestCase {
         add(shot)
     }
 
+    func testWordbookGenericCsvImportReconciles() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let stamp = Int(Date().timeIntervalSince1970) % 100000
+        let word = "通用导入词\(stamp)"
+        let english = "greeting, hello \(stamp)"
+
+        let pasteButton = app.buttons["wordbookImportPasteButton"]
+        XCTAssertTrue(scrollUntilHittable(pasteButton, in: app, maxSwipes: 32),
+                      "生词本粘贴导入入口应存在且可点击")
+        pasteButton.tap()
+        let field = app.textViews["wordbookPasteImportField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "生词本粘贴框没出现")
+        field.tap()
+        field.typeText("English,Chinese,IPA\n\"\(english)\",\(word),/ˈɡɛnərɪk/\nhello,你好,/həˈloʊ/\n坏行只有一列")
+        app.buttons["wordbookPasteImportToolbarButton"].tap()
+        let sheetGone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: field)
+        if XCTWaiter().wait(for: [sheetGone], timeout: 5) != .completed {
+            app.buttons["wordbookPasteImportToolbarButton"].tap()
+        }
+
+        let message = app.staticTexts["wordbookImportMessage"]
+        for _ in 0..<24 where !message.exists {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.60))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        for _ in 0..<24 where !message.exists {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.60))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "生词本导入结果没出现")
+        XCTAssertTrue(message.label.contains("新增 1 条")
+                      && message.label.contains("已有/重复跳过 1 条")
+                      && message.label.contains("坏行 1 行")
+                      && message.label.contains("共 4 行"),
+                      "导入应对账，实际 \(message.label)")
+
+        let search = app.textFields["wordbookSearchField"]
+        XCTAssertTrue(scrollUntilHittable(search, in: app, maxSwipes: 32), "生词本搜索框没出现")
+        search.tap()
+        search.typeText(english)
+        let entry = app.otherElements["wordbookEntry_\(word)_\(english)"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5)
+                      || app.staticTexts[word].waitForExistence(timeout: 5),
+                      "导入的新生词应出现在列表")
+    }
+
     func testEnglishReverseGlossaryAndIdleReviewFallback() throws {
         let app = XCUIApplication()
         app.terminate()

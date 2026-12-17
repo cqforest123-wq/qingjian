@@ -537,7 +537,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("wordbookImportFileButton")
                     Button("粘贴导入生词本") { showWordbookPasteImport = true }
                         .accessibilityIdentifier("wordbookImportPasteButton")
-                    Text("导入只认青简导出的 TSV / Anki 文件（须带中文/英文释义表头，没表头整份拒绝）。新词连收藏日期、复习档位、到期与已掌握一起进来；已在生词本里的只计数不覆盖，本机复习进度不会被冲掉。")
+                    Text("除青简 TSV / Anki 外，也支持带明确表头的通用 TSV / CSV 词表：中文和英文必填，音标、词性可选，列顺序任意；没表头整份拒绝。青简格式会保留收藏与复习信息；已有词只计数不覆盖，本机复习进度不会被冲掉。")
                         .font(.footnote)
                     if !wordbookImportMessage.isEmpty {
                         Text(wordbookImportMessage)
@@ -689,7 +689,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("wordbookPasteImportField")
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    Text("粘贴青简导出的生词本 TSV 全文（含表头行）。")
+                    Text("粘贴青简 TSV / Anki，或带明确表头的通用 TSV / CSV 全文。中文和英文必填，音标、词性可选，顺序任意；已有词只计数不覆盖，本机复习进度不会被冲掉。")
                         .font(.footnote)
                 }
                 Section {

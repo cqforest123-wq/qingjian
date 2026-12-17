@@ -1312,9 +1312,7 @@ final class QingjianEngine {
         return out
     }
 
-    /// 解析生词本导入文件：只认青简自己导出的格式——TSV 带
-    /// 「中文\t英文释义…」表头行，或 Anki 的 `#columns:` 表头；
-    /// 没表头整份拒绝（不猜列序，免得把别的表导错位）。
+    /// 解析青简格式与带明确中英文列名的通用词表。
     /// 数据行须 9 列（旧导出，无已掌握）或 10 列；中文/英文为空、
     /// 日期或档位或已掌握写坏的行算坏行跳过并计数。例句两列不存
     /// （例句按词现查随包表，导入不带回）。重复判定在 wordbookImport。
@@ -1322,29 +1320,164 @@ final class QingjianEngine {
         -> (entries: [WordbookEntry], report: GlossaryImportReport) {
         var entries: [WordbookEntry] = []
         var report = GlossaryImportReport()
+        let text = text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
         if text.isEmpty {
             report.rejectedReason = "文件是空的"
             return (entries, report)
         }
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
             .map { $0.hasSuffix("\r") ? String($0.dropLast()) : String($0) }
-        func isHeader(_ line: String) -> Bool {
+        func isQingjianHeader(_ line: String) -> Bool {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false)
-            return f.count >= 2 && f[0] == "中文" && f[1] == "英文释义"
+            return (f.count == 9 || f.count == 10) && f[0] == "中文" && f[1] == "英文释义"
         }
-        let hasHeader = lines.contains {
-            isHeader($0) || ($0.hasPrefix("#columns:")
-                && isHeader(String($0.dropFirst("#columns:".count))))
+        func headerContents(_ line: String) -> String {
+            line.hasPrefix("#columns:")
+                ? String(line.dropFirst("#columns:".count)) : line
+        }
+        func isHeaderLine(_ line: String) -> Bool {
+            isQingjianHeader(line) || isQingjianHeader(headerContents(line))
+        }
+        func parseCSV(_ line: String) -> [String]? {
+            var fields: [String] = []
+            var field = ""
+            var quoted = false
+            var closedQuote = false
+            let chars = Array(line)
+            var index = 0
+            while index < chars.count {
+                let ch = chars[index]
+                if quoted {
+                    if ch == "\"" {
+                        if index + 1 < chars.count, chars[index + 1] == "\"" {
+                            field.append("\"")
+                            index += 1
+                        } else {
+                            quoted = false
+                            closedQuote = true
+                        }
+                    } else {
+                        field.append(ch)
+                    }
+                } else if ch == "," {
+                    fields.append(field)
+                    field = ""
+                    closedQuote = false
+                } else if ch == "\"" {
+                    guard field.trimmingCharacters(in: .whitespaces).isEmpty
+                            && !closedQuote else { return nil }
+                    field = ""
+                    quoted = true
+                } else if closedQuote && (ch == " " || ch == "\t") {
+                    continue
+                } else {
+                    guard !closedQuote else { return nil }
+                    field.append(ch)
+                }
+                index += 1
+            }
+            guard !quoted else { return nil }
+            fields.append(field)
+            return fields
+        }
+        func genericHeader(_ line: String, delimiter: Character) -> [Int]? {
+            let contents = headerContents(line)
+            let fields: [String]?
+            if delimiter == "\t" {
+                fields = contents.split(separator: "\t", omittingEmptySubsequences: false)
+                    .map(String.init)
+            } else {
+                fields = parseCSV(contents)
+            }
+            guard let fields, (2...4).contains(fields.count) else { return nil }
+            var mapping: [String: Int] = [:]
+            for (index, rawName) in fields.enumerated() {
+                let name = rawName.trimmingCharacters(in: .whitespaces).lowercased()
+                let key: String
+                switch name {
+                case "中文", "中文词", "汉字", "chinese", "zh": key = "chinese"
+                case "英文", "英文释义", "释义", "english", "en", "meaning", "definition":
+                    key = "english"
+                case "音标", "ipa", "phonetic", "pronunciation": key = "ipa"
+                case "词性", "pos", "part of speech": key = "pos"
+                default: return nil
+                }
+                guard mapping[key] == nil else { return nil }
+                mapping[key] = index
+            }
+            guard mapping["chinese"] != nil, mapping["english"] != nil else { return nil }
+            return [mapping["chinese"]!, mapping["english"]!, mapping["ipa"] ?? -1,
+                    mapping["pos"] ?? -1]
+        }
+        let hasQingjianHeader = lines.contains(where: isHeaderLine)
+        let separatorDirective = lines.first(where: {
+            $0.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("#separator:")
+        })?.trimmingCharacters(in: .whitespaces).lowercased()
+        let genericHeaderLine = lines.first { line in
+            guard line.hasPrefix("#columns:")
+                    || !line.trimmingCharacters(in: .whitespaces).hasPrefix("#") else {
+                return false
+            }
+            let inferred: Character = separatorDirective == "#separator:comma" ? ","
+                : separatorDirective == "#separator:tab" ? "\t"
+                : (line.contains("\t") ? "\t" : ",")
+            return genericHeader(line, delimiter: inferred) != nil
+        }
+        let genericDelimiter = genericHeaderLine.map { line -> Character in
+            if separatorDirective == "#separator:comma" { return "," }
+            if separatorDirective == "#separator:tab" { return "\t" }
+            return line.contains("\t") ? "\t" : ","
+        } ?? (separatorDirective == "#separator:comma" ? "," : "\t")
+        let genericMapping = genericHeaderLine.flatMap {
+            genericHeader($0, delimiter: genericDelimiter)
         }
         let iso = ISO8601DateFormatter()
         for line in lines {
             report.totalLines += 1
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty || trimmed.hasPrefix("#") || isHeader(line) {
+            if trimmed.isEmpty || trimmed.hasPrefix("#") || isHeaderLine(line)
+                || line == genericHeaderLine {
                 report.ignoredLines += 1
                 continue
             }
-            guard hasHeader else { report.skipped += 1; continue }
+            guard hasQingjianHeader || genericMapping != nil else {
+                report.skipped += 1
+                continue
+            }
+            if !hasQingjianHeader, let mapping = genericMapping {
+                let fields: [String]?
+                if genericDelimiter == "\t" {
+                    fields = line.split(separator: "\t", omittingEmptySubsequences: false)
+                        .map { unescapeExportField(String($0)) }
+                } else {
+                    fields = parseCSV(line)
+                }
+                let headerLine = genericHeaderLine ?? ""
+                let expectedCount: Int
+                if genericDelimiter == "\t" {
+                    expectedCount = headerContents(headerLine)
+                        .split(separator: "\t", omittingEmptySubsequences: false).count
+                } else {
+                    expectedCount = parseCSV(headerContents(headerLine))?.count ?? 0
+                }
+                guard let fields, fields.count == expectedCount else {
+                    report.skipped += 1
+                    continue
+                }
+                let values = fields.map { $0.trimmingCharacters(in: .whitespaces) }
+                let chinese = values[mapping[0]]
+                let english = values[mapping[1]]
+                guard !chinese.isEmpty, !english.isEmpty else {
+                    report.skipped += 1
+                    continue
+                }
+                let ipa = mapping[2] >= 0 ? values[mapping[2]] : ""
+                let pos = mapping[3] >= 0 ? values[mapping[3]] : ""
+                entries.append(WordbookEntry(chinese: chinese, english: english,
+                    ipa: ipa, pos: pos, savedAt: now, reviewStage: 0,
+                    nextReviewAt: nil, mastered: false))
+                continue
+            }
             let f = line.split(separator: "\t", omittingEmptySubsequences: false)
                 .map { unescapeExportField(String($0))
                     .trimmingCharacters(in: .whitespaces) }
@@ -1394,8 +1527,8 @@ final class QingjianEngine {
                 savedAt: savedAt, reviewStage: stage,
                 nextReviewAt: nextReviewAt, mastered: mastered))
         }
-        if !hasHeader {
-            report.rejectedReason = "没找到青简生词本表头（中文/英文释义），整份没导入；请用青简导出的 TSV 或 Anki 文件"
+        if !hasQingjianHeader && genericMapping == nil {
+            report.rejectedReason = "没找到明确表头，整份没导入；请使用青简 TSV / Anki，或带中文/英文释义（如 English,Chinese）的通用词表"
         }
         return (entries, report)
     }
