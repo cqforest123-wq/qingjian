@@ -124,6 +124,17 @@ final class QingjianUITests: XCTestCase {
         XCTAssertEqual(due + notDue + mastered, totalCount,
                        "到期+未到期+已掌握必须等于总数")
         XCTAssertEqual(stageCounts.reduce(0, +), totalCount, "各档位之和必须等于总数")
+        let weekly = app.staticTexts["近 7 天复习周报"]
+        XCTAssertTrue(scrollIntoView(weekly, in: app), "复习周报应位于生词统计页下方")
+        let weeklyTotal = app.staticTexts["weeklyReviewTotal"]
+        XCTAssertTrue(scrollIntoView(weeklyTotal, in: app), "周报总复习数应可见")
+        XCTAssertGreaterThanOrEqual(Int(weeklyTotal.label) ?? -1, 0,
+                                    "周报总复习数应为有效的非负数")
+        let accuracy = app.staticTexts["weeklyReviewAccuracy"]
+        XCTAssertTrue(scrollIntoView(accuracy, in: app), "正确率应可见")
+        XCTAssertEqual(accuracy.label, "暂无数据", "答案类型未记录时不能推算正确率")
+        XCTAssertTrue(app.descendants(matching: .any)["weeklyReviewDay0"].exists,
+                      "周报应显示每天的数据行")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "wordbook-statistics"
         shot.lifetime = .keepAlways

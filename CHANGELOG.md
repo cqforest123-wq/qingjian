@@ -5,8 +5,9 @@
 可选的「网盘：[名称](链接)」一行放 GitHub 下载不方便时的网盘地址，官网单独显示成按钮，不算更新条目。
 发版时 CI 从这里取该版本的说明写进 GitHub Release，并汇总成官网下载页用的 `releases.json`（`tools/release/releases_json.py`）。
 
-## iOS 0.3.58 · 未发布 · stable
+## iOS 0.3.59 · 未发布 · stable
 
+- 生词本复习统计新增近 7 天复习周报；没有记录答案类型时如实显示暂无数据
 - 生词本可按收藏时间、到期优先或英文顺序排序
 
 ## iOS 0.3.57 · 未发布 · stable

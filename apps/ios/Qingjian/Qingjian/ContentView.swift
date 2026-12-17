@@ -1028,6 +1028,10 @@ struct WordbookStatisticsView: View {
         QingjianEngine.wordbookDueForecast(entries, now: now)
     }
 
+    private var weeklyReport: ReviewWeeklyReport {
+        ReviewWeeklyReport.make(entries: entries, footprint: footprint, now: now)
+    }
+
     var body: some View {
         List {
             if stats.total == 0 {
@@ -1077,6 +1081,35 @@ struct WordbookStatisticsView: View {
                     }
                 }
             }
+            Section("近 7 天复习周报") {
+                Group {
+                    ForEach(Array(weeklyReport.days.enumerated()), id: \.offset) { item in
+                        let day = item.element
+                        HStack {
+                            Text(Self.weekdayText(day.date))
+                            Spacer()
+                            Text("复习 \(day.reviewCount) · 认识 暂无数据 · 忘了 暂无数据")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityIdentifier("weeklyReviewDay\(item.offset)")
+                    }
+                    valueRow("本周总复习", value: weeklyReport.totalReviews,
+                             id: "weeklyReviewTotal")
+                    HStack {
+                        Text("正确率")
+                        Spacer()
+                        Text(weeklyReport.correctRate.map { "\(Int($0 * 100))%" } ?? "暂无数据")
+                            .accessibilityIdentifier("weeklyReviewAccuracy")
+                    }
+                    valueRow("新收藏", value: weeklyReport.newSaves, id: "weeklyReviewSaves")
+                    valueRow("到期未复习", value: weeklyReport.dueUnreviewed,
+                             id: "weeklyReviewDue")
+                    Text("当前足迹只记录复习总数，没有保存每次答案；认识数、忘了数和正确率暂无数据。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section("掌握分布") {
                 ForEach(QingjianEngine.reviewIntervalsDays.indices, id: \.self) { stage in
                     valueRow("档位 \(stage)（间隔 \(QingjianEngine.reviewIntervalsDays[stage]) 天）",
@@ -1106,6 +1139,13 @@ struct WordbookStatisticsView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "yyyy年M月d日 HH:mm"
+        return formatter.string(from: date)
+    }
+
+    private static func weekdayText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 EEE"
         return formatter.string(from: date)
     }
 

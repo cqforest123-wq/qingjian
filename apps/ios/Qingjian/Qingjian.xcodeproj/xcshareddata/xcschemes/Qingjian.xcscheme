@@ -58,6 +58,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "7CA471F87F9C7F5D0463061F"
+               BuildableName = "QingjianTests.xctest"
+               BlueprintName = "QingjianTests"
+               ReferencedContainer = "container:Qingjian.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "2465E3A484770D35E82F38B6"
                BuildableName = "QingjianUITests.xctest"
                BlueprintName = "QingjianUITests"
