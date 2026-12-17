@@ -221,6 +221,67 @@ final class QingjianUITests: XCTestCase {
         XCTAssertEqual(summary.label, "3 / 共 3 条", "全部应与生词本总数相等")
     }
 
+    func testWordbookEntryDetailAndReset() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+
+        // 每日一词今天也显示你好：先滚到生词本筛选器，再点其下
+        // 最后一个「你好」（生词本行），避免点中顶部每日一词卡片。
+        let picker = app.segmentedControls["wordbookFilterPicker"]
+        XCTAssertTrue(scrollIntoView(picker, in: app),
+                      "生词本筛选器应可滚动到可见区")
+        let window = app.windows.firstMatch
+        for _ in 0..<3 {
+            let start = window.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+            let end = window.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.25, thenDragTo: end)
+            usleep(200_000)
+        }
+        let hellos = app.staticTexts.matching(
+            NSPredicate(format: "label == %@", "你好")).allElementsBoundByIndex
+        XCTAssertFalse(hellos.isEmpty, "生词本应有你好条目")
+        hellos[hellos.count - 1].coordinate(
+            withNormalizedOffset: CGVector(dx: 3.0, dy: 0.5)).tap()
+
+        let chinese = app.descendants(matching: .any)["wordbookDetailChinese"]
+        let english = app.descendants(matching: .any)["wordbookDetailEnglish"]
+        let stage = app.descendants(matching: .any)["wordbookDetailStage"]
+        let due = app.descendants(matching: .any)["wordbookDetailDue"]
+        XCTAssertTrue(app.navigationBars["生词详情"].waitForExistence(timeout: 15),
+                      "点条目应进入详情页")
+        XCTAssertTrue(chinese.label.contains("你好"),
+                      "chinese label=\(chinese.label)")
+        XCTAssertTrue(english.label.contains("hello"),
+                      "english label=\(english.label)")
+        XCTAssertTrue(stage.exists)
+        XCTAssertTrue(stage.label.contains("第 1 档"),
+                      "stage label=\(stage.label)")
+        XCTAssertTrue(due.exists)
+
+        let reset = app.buttons["wordbookDetailResetReview"]
+        // 操作节在详情页折叠线下，Form 懒加载：小步上拖到按钮可点。
+        for _ in 0..<8 where !reset.isHittable {
+            let start = window.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = window.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            usleep(300_000)
+        }
+        XCTAssertTrue(reset.isHittable, "重置按钮应可点击")
+        reset.tap()
+        XCTAssertTrue(due.waitForExistence(timeout: 5))
+        XCTAssertTrue(due.label.contains("明天") || due.label.contains("1 天后"),
+                      "due label=\(due.label)")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["你好"].waitForExistence(timeout: 5))
+    }
+
     func testDailyWordAndFootprintCounterSurviveRelaunch() throws {
         let app = XCUIApplication()
         app.terminate()

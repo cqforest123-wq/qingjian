@@ -483,25 +483,29 @@ struct ContentView: View {
                             .accessibilityIdentifier("wordbookFilterEmpty")
                     }
                     ForEach(wordbookFiltered) { entry in
-                        HStack {
-                            Text(entry.chinese)
-                            if entry.mastered {
-                                Text("已掌握")
-                                    .font(.footnote)
-                                    .foregroundStyle(.green)
-                                    .accessibilityIdentifier("wordbookMasteredBadge_\(entry.chinese)")
-                            } else if entry.isDue() {
-                                Text("到期")
-                                    .font(.footnote)
-                                    .foregroundStyle(.orange)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing) {
-                                Text(entry.english)
-                                if !entry.ipa.isEmpty {
-                                    Text(entry.ipa)
+                        NavigationLink {
+                            WordbookEntryDetailView(entry: entry)
+                        } label: {
+                            HStack {
+                                Text(entry.chinese)
+                                if entry.mastered {
+                                    Text("已掌握")
                                         .font(.footnote)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(.green)
+                                        .accessibilityIdentifier("wordbookMasteredBadge_\(entry.chinese)")
+                                } else if entry.isDue() {
+                                    Text("到期")
+                                        .font(.footnote)
+                                        .foregroundStyle(.orange)
+                                }
+                                Spacer()
+                                VStack(alignment: .trailing) {
+                                    Text(entry.english)
+                                    if !entry.ipa.isEmpty {
+                                        Text(entry.ipa)
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
@@ -768,6 +772,115 @@ struct ContentView: View {
         let group = e.appGroupAvailable ? "App Group 可用" : "App Group 不可用（模拟器无签名构建）"
         let dir = e.learnDir ?? "（无，学习只在内存）"
         learnInfo = "\(group)\n学习目录：\(dir)"
+    }
+}
+
+private struct WordbookEntryDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var entry: QingjianEngine.WordbookEntry
+
+    init(entry: QingjianEngine.WordbookEntry) {
+        _entry = State(initialValue: entry)
+    }
+
+    private var example: (english: String, chinese: String) {
+        QingjianEngine.shared.wordbookExample(
+            chinese: entry.chinese, english: entry.english)
+    }
+
+    private var stage: Int {
+        min(max(entry.reviewStage, 0), QingjianEngine.reviewIntervalsDays.count - 1)
+    }
+
+    private var dueDescription: String {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let dueDay = calendar.startOfDay(for: entry.dueAt)
+        let days = calendar.dateComponents([.day], from: today, to: dueDay).day ?? 0
+        if days < 0 { return "已到期，逾期 \(-days) 天" }
+        if days == 0 { return "今天到期" }
+        if days == 1 { return "明天到期（1 天后）" }
+        return "\(days) 天后到期"
+    }
+
+    var body: some View {
+        Form {
+            Section("词条") {
+                Text(entry.chinese)
+                    .font(.largeTitle.weight(.semibold))
+                    .accessibilityIdentifier("wordbookDetailChinese")
+                Text(entry.english)
+                    .accessibilityIdentifier("wordbookDetailEnglish")
+                if !entry.ipa.isEmpty {
+                    Text(entry.ipa)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("wordbookDetailIPA")
+                }
+                if !entry.pos.isEmpty {
+                    Text(entry.pos)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("wordbookDetailPOS")
+                }
+            }
+            if !example.english.isEmpty || !example.chinese.isEmpty {
+                Section("例句") {
+                    if !example.english.isEmpty {
+                        Text(example.english)
+                            .accessibilityIdentifier("wordbookDetailExampleEnglish")
+                    }
+                    if !example.chinese.isEmpty {
+                        Text(example.chinese)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("wordbookDetailExampleChinese")
+                    }
+                }
+            }
+            Section("学习进度") {
+                LabeledContent(
+                    "收藏日期",
+                    value: entry.savedAt.formatted(date: .abbreviated, time: .omitted))
+                    .accessibilityIdentifier("wordbookDetailSavedAt")
+                if entry.mastered {
+                    Text("已掌握")
+                        .accessibilityIdentifier("wordbookDetailStage")
+                } else {
+                    Text("第 \(stage + 1) 档，间隔 \(QingjianEngine.reviewIntervalsDays[stage]) 天")
+                        .accessibilityIdentifier("wordbookDetailStage")
+                    Text(
+                        "\(entry.dueAt.formatted(date: .abbreviated, time: .omitted)) · " +
+                        dueDescription)
+                        .accessibilityIdentifier("wordbookDetailDue")
+                }
+            }
+            Section("操作") {
+                Button(entry.mastered ? "取消掌握" : "标记已掌握") {
+                    guard let updated = QingjianEngine.shared.wordbookSetMastered(
+                        chinese: entry.chinese, english: entry.english,
+                        mastered: !entry.mastered) else { return }
+                    entry = updated
+                }
+                .accessibilityIdentifier("wordbookDetailMasteredToggle")
+                Button("重置复习进度") {
+                    guard QingjianEngine.shared.wordbookResetReview(
+                        chinese: entry.chinese, english: entry.english) else { return }
+                    if let updated = QingjianEngine.shared.wordbookEntries().first(where: {
+                        $0.chinese == entry.chinese
+                            && $0.english.lowercased() == entry.english.lowercased()
+                    }) {
+                        entry = updated
+                    }
+                }
+                .accessibilityIdentifier("wordbookDetailResetReview")
+                Button("删除生词", role: .destructive) {
+                    guard QingjianEngine.shared.wordbookRemove(
+                        chinese: entry.chinese, english: entry.english) else { return }
+                    dismiss()
+                }
+                .accessibilityIdentifier("wordbookDetailDelete")
+            }
+        }
+        .navigationTitle("生词详情")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

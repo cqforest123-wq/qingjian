@@ -1183,6 +1183,20 @@ final class QingjianEngine {
         return wordbookSave(entries)
     }
 
+    /// 将条目的复习进度重置为第一档并落盘；不存在时不创建新条目。
+    @discardableResult
+    func wordbookResetReview(chinese: String, english: String,
+                             now: Date = Date()) -> Bool {
+        var entries = wordbookEntries()
+        guard let index = entries.firstIndex(where: {
+            $0.chinese == chinese && $0.english.lowercased() == english.lowercased()
+        }) else { return false }
+        entries[index].reviewStage = 0
+        entries[index].nextReviewAt = now.addingTimeInterval(86400)
+        entries[index].mastered = false
+        return wordbookSave(entries)
+    }
+
     private func wordbookSave(_ entries: [WordbookEntry]) -> Bool {
         guard let path = wordbookPath else { return false }
         let clean = { (s: String) in
