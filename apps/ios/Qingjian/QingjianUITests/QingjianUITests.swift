@@ -223,6 +223,23 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(fourToFiveLetters.exists)
     }
 
+    func testWordbookStatisticsShowsInitialLetterDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文首字母分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app), "英文首字母分布 Section 应可见")
+        let aToD = app.descendants(matching: .any)["wordbookInitialLetter0"]
+        XCTAssertTrue(scrollIntoView(aToD, in: app), "A–D 档位行应可见")
+        XCTAssertTrue(aToD.exists)
+        XCTAssertTrue(aToD.label.contains("A–D"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()

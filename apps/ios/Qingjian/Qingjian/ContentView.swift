@@ -1044,6 +1044,10 @@ struct WordbookStatisticsView: View {
         WordbookWordLengthDistribution(entries: entries)
     }
 
+    private var initialLetterDistribution: WordbookInitialLetterDistribution {
+        WordbookInitialLetterDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1220,6 +1224,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("只数英文字母，连字符、空格不计；无英文字母的条目单独列为异常。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文首字母分布") {
+                if initialLetterDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(initialLetterDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookInitialLetter\(item.offset)")
+                    }
+                    if initialLetterDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（无英文字母）")
+                            Spacer()
+                            Text("\(initialLetterDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", initialLetterDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookInitialLetterAnomaly")
+                    }
+                }
+                Text("按英文中首个英文字母归类，大小写不敏感；无英文字母的条目单独列为异常。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
