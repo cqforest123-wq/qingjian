@@ -1060,6 +1060,10 @@ struct WordbookStatisticsView: View {
         WordbookChineseGlossLengthDistribution(entries: entries)
     }
 
+    private var englishPhraseCompositionDistribution: WordbookEnglishPhraseCompositionDistribution {
+        WordbookEnglishPhraseCompositionDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1366,6 +1370,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("只统计 U+4E00–U+9FFF 汉字；标点、空格、英文和数字不计。空释义或无汉字的条目单独列为异常。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文词组构成分布") {
+                if englishPhraseCompositionDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishPhraseCompositionDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishPhraseComposition\(item.offset)")
+                    }
+                    if englishPhraseCompositionDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母词）")
+                            Spacer()
+                            Text("\(englishPhraseCompositionDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishPhraseCompositionDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishPhraseCompositionAnomaly")
+                    }
+                }
+                Text("按英文词数归类，以空格和连字符分词；只统计含英文字母的词。空英文或无英文字母词的条目单独列为异常。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
