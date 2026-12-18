@@ -1080,6 +1080,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishSyllableDistribution(entries: entries)
     }
 
+    private var englishRepeatedLetterDistribution: WordbookEnglishRepeatedLetterDistribution {
+        WordbookEnglishRepeatedLetterDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1556,6 +1560,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按 english 字段估算连续元音字母组数（aeiou 不分大小写）；词组按非字母分隔后累加各词音节数。占比按有效条目数计算，空英文、无英文字母或估算为 0 音节的条目单列异常，占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文重复字母分布") {
+                if englishRepeatedLetterDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishRepeatedLetterDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishRepeatedLetter\(item.offset)")
+                    }
+                    if englishRepeatedLetterDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishRepeatedLetterDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishRepeatedLetterDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishRepeatedLetterAnomaly")
+                    }
+                }
+                Text("按整条 english 字段累计统计重复出现至少两次的不同英文字母，忽略大小写、数字、空格和标点；占比按含英文字母的有效条目数计算。空英文或无英文字母的条目单独列为异常，占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
