@@ -13,6 +13,8 @@
 		F07A00000000000000000002 /* WordbookEnglishPunctuationDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07A00000000000000000004 /* WordbookEnglishPunctuationDistributionTests.swift */; };
 		F07B00000000000000000001 /* WordbookEnglishCaseDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07B00000000000000000003 /* WordbookEnglishCaseDistribution.swift */; };
 		F07B00000000000000000002 /* WordbookEnglishCaseDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07B00000000000000000004 /* WordbookEnglishCaseDistributionTests.swift */; };
+		F07C00000000000000000001 /* WordbookEnglishSyllableDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07C00000000000000000003 /* WordbookEnglishSyllableDistribution.swift */; };
+		F07C00000000000000000002 /* WordbookEnglishSyllableDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07C00000000000000000004 /* WordbookEnglishSyllableDistributionTests.swift */; };
 		E73000000000000000000005 /* SymbolCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E73000000000000000000006 /* SymbolCatalogTests.swift */; };
 		D7E800000000000000000001 /* WordbookEnglishPhraseCompositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E800000000000000000003 /* WordbookEnglishPhraseCompositionDistribution.swift */; };
 		D7E800000000000000000002 /* WordbookEnglishPhraseCompositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E800000000000000000004 /* WordbookEnglishPhraseCompositionDistributionTests.swift */; };
@@ -104,6 +106,8 @@
 		F07A00000000000000000004 /* WordbookEnglishPunctuationDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishPunctuationDistributionTests.swift; sourceTree = "<group>"; };
 		F07B00000000000000000003 /* WordbookEnglishCaseDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishCaseDistribution.swift; sourceTree = "<group>"; };
 		F07B00000000000000000004 /* WordbookEnglishCaseDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishCaseDistributionTests.swift; sourceTree = "<group>"; };
+		F07C00000000000000000003 /* WordbookEnglishSyllableDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishSyllableDistribution.swift; sourceTree = "<group>"; };
+		F07C00000000000000000004 /* WordbookEnglishSyllableDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishSyllableDistributionTests.swift; sourceTree = "<group>"; };
 		E73000000000000000000006 /* SymbolCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SymbolCatalogTests.swift; sourceTree = "<group>"; };
 		D7E800000000000000000003 /* WordbookEnglishPhraseCompositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishPhraseCompositionDistribution.swift; sourceTree = "<group>"; };
 		D7E800000000000000000004 /* WordbookEnglishPhraseCompositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishPhraseCompositionDistributionTests.swift; sourceTree = "<group>"; };
@@ -231,6 +235,7 @@
 				E73000000000000000000003 /* WordbookEnglishVowelDistribution.swift */,
 				F07A00000000000000000003 /* WordbookEnglishPunctuationDistribution.swift */,
 				F07B00000000000000000003 /* WordbookEnglishCaseDistribution.swift */,
+				F07C00000000000000000003 /* WordbookEnglishSyllableDistribution.swift */,
 			);
 			path = Qingjian;
 			sourceTree = "<group>";
@@ -251,6 +256,7 @@
 				E73000000000000000000004 /* WordbookEnglishVowelDistributionTests.swift */,
 				F07A00000000000000000004 /* WordbookEnglishPunctuationDistributionTests.swift */,
 				F07B00000000000000000004 /* WordbookEnglishCaseDistributionTests.swift */,
+				F07C00000000000000000004 /* WordbookEnglishSyllableDistributionTests.swift */,
 				E73000000000000000000006 /* SymbolCatalogTests.swift */,
 			);
 			path = QingjianTests;
@@ -480,6 +486,7 @@
 				E73000000000000000000002 /* WordbookEnglishVowelDistributionTests.swift in Sources */,
 				F07A00000000000000000002 /* WordbookEnglishPunctuationDistributionTests.swift in Sources */,
 				F07B00000000000000000002 /* WordbookEnglishCaseDistributionTests.swift in Sources */,
+				F07C00000000000000000002 /* WordbookEnglishSyllableDistributionTests.swift in Sources */,
 				E73000000000000000000005 /* SymbolCatalogTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -509,6 +516,7 @@
 				E73000000000000000000001 /* WordbookEnglishVowelDistribution.swift in Sources */,
 				F07A00000000000000000001 /* WordbookEnglishPunctuationDistribution.swift in Sources */,
 				F07B00000000000000000001 /* WordbookEnglishCaseDistribution.swift in Sources */,
+				F07C00000000000000000001 /* WordbookEnglishSyllableDistribution.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -612,7 +620,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 74;
+				CURRENT_PROJECT_VERSION = 75;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -622,7 +630,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.71;
+				MARKETING_VERSION = 0.3.72;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;
@@ -677,7 +685,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 74;
+				CURRENT_PROJECT_VERSION = 75;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -687,7 +695,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.71;
+				MARKETING_VERSION = 0.3.72;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;

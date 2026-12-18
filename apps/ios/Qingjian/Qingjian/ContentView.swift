@@ -1076,6 +1076,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishCaseDistribution(entries: entries)
     }
 
+    private var englishSyllableDistribution: WordbookEnglishSyllableDistribution {
+        WordbookEnglishSyllableDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1518,6 +1522,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按 english 字段中的英文字母大小写归类，忽略数字、空格和标点；占比按含英文字母的有效条目数计算。空英文或无英文字母的条目单独列为异常。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文音节数分布") {
+                if englishSyllableDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishSyllableDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishSyllable\(item.offset)")
+                    }
+                    if englishSyllableDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文、无英文字母或估算为 0 音节）")
+                            Spacer()
+                            Text("\(englishSyllableDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishSyllableDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishSyllableAnomaly")
+                    }
+                }
+                Text("按 english 字段估算连续元音字母组数（aeiou 不分大小写）；词组按非字母分隔后累加各词音节数。占比按有效条目数计算，空英文、无英文字母或估算为 0 音节的条目单列异常，占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
