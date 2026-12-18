@@ -1084,6 +1084,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishRepeatedLetterDistribution(entries: entries)
     }
 
+    private var englishConsonantClusterDistribution: WordbookEnglishConsonantClusterDistribution {
+        WordbookEnglishConsonantClusterDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1594,6 +1598,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按整条 english 字段累计统计重复出现至少两次的不同英文字母，忽略大小写、数字、空格和标点；占比按含英文字母的有效条目数计算。空英文或无英文字母的条目单独列为异常，占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文连续辅音分布") {
+                if englishConsonantClusterDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishConsonantClusterDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishConsonantCluster\(item.offset)")
+                    }
+                    if englishConsonantClusterDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishConsonantClusterDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishConsonantClusterDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishConsonantClusterAnomaly")
+                    }
+                }
+                Text("按 english 字段统计最长连续辅音串长度，忽略大小写；a、e、i、o、u 为元音，y 按辅音处理，空格、标点、数字及非英文字母会中断连续串。有英文字母但无辅音的条目归入“无辅音”；占比按有效条目数计算。空英文或无英文字母的条目单独列为异常，占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

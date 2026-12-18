@@ -133,7 +133,7 @@ final class QingjianUITests: XCTestCase {
         let accuracy = app.staticTexts["weeklyReviewAccuracy"]
         XCTAssertTrue(scrollIntoView(accuracy, in: app), "正确率应可见")
         XCTAssertEqual(accuracy.label, "暂无数据", "答案类型未记录时不能推算正确率")
-        XCTAssertTrue(app.descendants(matching: .any)["weeklyReviewDay0"].exists,
+        XCTAssertTrue(scrollIntoView(app.descendants(matching: .any)["weeklyReviewDay0"].firstMatch, in: app),
                       "周报应显示每天的数据行")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "wordbook-statistics"
