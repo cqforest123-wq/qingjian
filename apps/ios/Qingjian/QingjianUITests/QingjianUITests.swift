@@ -1178,7 +1178,7 @@ final class QingjianUITests: XCTestCase {
         let search = app.textFields["wordbookSearchField"]
         // 键盘还占着下半屏，快速 swipeUp 在高负载下滚不动列表；
         // 改从上半屏慢速拖拽，避开键盘区。
-        for _ in 0..<32 where !search.exists {
+        for _ in 0..<64 where !search.exists {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
             start.press(forDuration: 0.05, thenDragTo: end)

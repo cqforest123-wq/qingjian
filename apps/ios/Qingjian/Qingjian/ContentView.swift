@@ -1072,6 +1072,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishPunctuationDistribution(entries: entries)
     }
 
+    private var englishCaseDistribution: WordbookEnglishCaseDistribution {
+        WordbookEnglishCaseDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1480,6 +1484,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按英文字段归类，优先识别撇号、连字符和空格；纯字母单词与其他符号分别统计。空英文或无英文字母的条目单独列为异常。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文大小写构成分布") {
+                if englishCaseDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishCaseDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishCase\(item.offset)")
+                    }
+                    if englishCaseDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishCaseDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishCaseDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishCaseAnomaly")
+                    }
+                }
+                Text("按 english 字段中的英文字母大小写归类，忽略数字、空格和标点；占比按含英文字母的有效条目数计算。空英文或无英文字母的条目单独列为异常。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
