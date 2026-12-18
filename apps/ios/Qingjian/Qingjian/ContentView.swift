@@ -1056,6 +1056,10 @@ struct WordbookStatisticsView: View {
         WordbookInitialLetterDistribution(entries: entries)
     }
 
+    private var chineseGlossLengthDistribution: WordbookChineseGlossLengthDistribution {
+        WordbookChineseGlossLengthDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1328,6 +1332,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按英文中首个英文字母归类，大小写不敏感；无英文字母的条目单独列为异常。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("中文释义长度分布") {
+                if chineseGlossLengthDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(chineseGlossLengthDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookChineseGlossLength\(item.offset)")
+                    }
+                    if chineseGlossLengthDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空释义或无汉字）")
+                            Spacer()
+                            Text("\(chineseGlossLengthDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", chineseGlossLengthDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookChineseGlossLengthAnomaly")
+                    }
+                }
+                Text("只统计 U+4E00–U+9FFF 汉字；标点、空格、英文和数字不计。空释义或无汉字的条目单独列为异常。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
