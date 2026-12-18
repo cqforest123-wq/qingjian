@@ -1064,6 +1064,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishPhraseCompositionDistribution(entries: entries)
     }
 
+    private var englishVowelDistribution: WordbookEnglishVowelDistribution {
+        WordbookEnglishVowelDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1404,6 +1408,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按英文词数归类，以空格和连字符分词；只统计含英文字母的词。空英文或无英文字母词的条目单独列为异常。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文元音占比分布") {
+                if englishVowelDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishVowelDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishVowel\(item.offset)")
+                    }
+                    if englishVowelDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishVowelDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishVowelDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishVowelAnomaly")
+                    }
+                }
+                Text("只统计英文字母，元音 aeiou 不区分大小写；占比按四舍五入后的整数百分比归类。空英文或无英文字母的条目单独列为异常。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
