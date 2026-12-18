@@ -224,6 +224,23 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("周一"))
     }
 
+    func testWordbookStatisticsShowsCollectTimeOfDayDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["收藏时段分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app), "收藏时段分布应位于收藏星期分布之后")
+        let firstRow = app.descendants(matching: .any)["wordbookCollectTimeOfDay0"]
+        XCTAssertTrue(scrollIntoView(firstRow, in: app), "收藏时段分布应显示凌晨")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("凌晨"))
+    }
+
     func testWordbookStatisticsShowsWordLengthDistribution() throws {
         let app = XCUIApplication()
         app.terminate()

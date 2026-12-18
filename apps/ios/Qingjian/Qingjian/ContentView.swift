@@ -1044,6 +1044,10 @@ struct WordbookStatisticsView: View {
         WordbookCollectWeekdayDistribution(entries: entries, now: now)
     }
 
+    private var collectTimeOfDayDistribution: WordbookCollectTimeOfDayDistribution {
+        WordbookCollectTimeOfDayDistribution(entries: entries, now: now)
+    }
+
     private var wordLengthDistribution: WordbookWordLengthDistribution {
         WordbookWordLengthDistribution(entries: entries)
     }
@@ -1225,6 +1229,37 @@ struct WordbookStatisticsView: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("wordbookCollectWeekdayUnknown")
+                    }
+                }
+            }
+            Section("收藏时段分布") {
+                if collectTimeOfDayDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(collectTimeOfDayDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookCollectTimeOfDay\(item.offset)")
+                    }
+                    if collectTimeOfDayDistribution.unknownCount > 0 {
+                        HStack {
+                            Text("未知时段")
+                            Spacer()
+                            Text("\(collectTimeOfDayDistribution.unknownCount)")
+                            Text(String(format: "%.1f%%", collectTimeOfDayDistribution.unknownPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookCollectTimeOfDayUnknown")
                     }
                 }
             }
