@@ -207,6 +207,23 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.exists, "收藏月份分布应显示第一行")
     }
 
+    func testWordbookStatisticsShowsCollectWeekdayDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["收藏星期分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app), "收藏星期分布应位于收藏月份分布之后")
+        let firstRow = app.descendants(matching: .any)["wordbookCollectWeekday0"]
+        XCTAssertTrue(scrollIntoView(firstRow, in: app), "收藏星期分布应显示周一")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("周一"))
+    }
+
     func testWordbookStatisticsShowsWordLengthDistribution() throws {
         let app = XCUIApplication()
         app.terminate()

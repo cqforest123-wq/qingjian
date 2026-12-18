@@ -1040,6 +1040,10 @@ struct WordbookStatisticsView: View {
         WordbookCollectMonthDistribution(entries: entries, now: now)
     }
 
+    private var collectWeekdayDistribution: WordbookCollectWeekdayDistribution {
+        WordbookCollectWeekdayDistribution(entries: entries, now: now)
+    }
+
     private var wordLengthDistribution: WordbookWordLengthDistribution {
         WordbookWordLengthDistribution(entries: entries)
     }
@@ -1190,6 +1194,37 @@ struct WordbookStatisticsView: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("wordbookCollectMonth\(item.offset)")
+                    }
+                }
+            }
+            Section("收藏星期分布") {
+                if collectWeekdayDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(collectWeekdayDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookCollectWeekday\(item.offset)")
+                    }
+                    if collectWeekdayDistribution.unknownCount > 0 {
+                        HStack {
+                            Text("未知日期")
+                            Spacer()
+                            Text("\(collectWeekdayDistribution.unknownCount)")
+                            Text(String(format: "%.1f%%", collectWeekdayDistribution.unknownPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookCollectWeekdayUnknown")
                     }
                 }
             }
