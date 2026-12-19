@@ -410,6 +410,23 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("首尾同字母"))
     }
 
+    func testWordbookStatisticsShowsEnglishVowelCountDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文元音个数分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app), "英文元音个数分布应接在英文首尾字母关系分布之后")
+        let firstRow = app.descendants(matching: .any)["wordbookEnglishVowelCount0"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app), "英文元音个数分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("无元音"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()

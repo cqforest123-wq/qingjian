@@ -1112,6 +1112,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishFirstLastDistribution(entries: entries)
     }
 
+    private var englishVowelCountDistribution: WordbookEnglishVowelCountDistribution {
+        WordbookEnglishVowelCountDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1860,6 +1864,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("只看整条英文第一个与最后一个英文字母，忽略大小写、空格、标点和数字；单个字母单列。桶占比按有效条目数计算，异常占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文元音个数分布") {
+                if englishVowelCountDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishVowelCountDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishVowelCount\(item.offset)")
+                    }
+                    if englishVowelCountDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishVowelCountDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishVowelCountDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishVowelCountAnomaly")
+                    }
+                }
+                Text("统计整条英文中的 a、e、i、o、u 个数，忽略大小写、空格、标点和数字，y 不计为元音。桶占比按有效条目数计算，异常占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
