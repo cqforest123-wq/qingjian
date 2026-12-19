@@ -463,6 +463,20 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("0 次"))
     }
 
+    func testWordbookStatisticsShowsEnglishLongestWordDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文最长单词长度分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 80), "英文最长单词长度分布 Section 标题应可见")
+        XCTAssertTrue(section.exists)
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
