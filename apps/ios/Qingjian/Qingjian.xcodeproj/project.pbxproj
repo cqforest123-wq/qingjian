@@ -85,6 +85,8 @@
 		F08800000000000000000002 /* WordbookEnglishLongestWordDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08800000000000000000004 /* WordbookEnglishLongestWordDistributionTests.swift */; };
 		F08900000000000000000001 /* WordbookEnglishShortestWordDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08900000000000000000003 /* WordbookEnglishShortestWordDistribution.swift */; };
 		F08900000000000000000002 /* WordbookEnglishShortestWordDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08900000000000000000004 /* WordbookEnglishShortestWordDistributionTests.swift */; };
+		F09000000000000000000001 /* WordbookEnglishAverageWordLengthDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09000000000000000000003 /* WordbookEnglishAverageWordLengthDistribution.swift */; };
+		F09000000000000000000002 /* WordbookEnglishAverageWordLengthDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09000000000000000000004 /* WordbookEnglishAverageWordLengthDistributionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -205,6 +207,8 @@
 		F08800000000000000000004 /* WordbookEnglishLongestWordDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLongestWordDistributionTests.swift; sourceTree = "<group>"; };
 		F08900000000000000000003 /* WordbookEnglishShortestWordDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishShortestWordDistribution.swift; sourceTree = "<group>"; };
 		F08900000000000000000004 /* WordbookEnglishShortestWordDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishShortestWordDistributionTests.swift; sourceTree = "<group>"; };
+		F09000000000000000000003 /* WordbookEnglishAverageWordLengthDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishAverageWordLengthDistribution.swift; sourceTree = "<group>"; };
+		F09000000000000000000004 /* WordbookEnglishAverageWordLengthDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishAverageWordLengthDistributionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -301,6 +305,7 @@
 				F08700000000000000000003 /* WordbookEnglishAlternationDistribution.swift */,
 				F08800000000000000000003 /* WordbookEnglishLongestWordDistribution.swift */,
 				F08900000000000000000003 /* WordbookEnglishShortestWordDistribution.swift */,
+				F09000000000000000000003 /* WordbookEnglishAverageWordLengthDistribution.swift */,
 			);
 			path = Qingjian;
 			sourceTree = "<group>";
@@ -335,6 +340,7 @@
 				F08700000000000000000004 /* WordbookEnglishAlternationDistributionTests.swift */,
 				F08800000000000000000004 /* WordbookEnglishLongestWordDistributionTests.swift */,
 				F08900000000000000000004 /* WordbookEnglishShortestWordDistributionTests.swift */,
+				F09000000000000000000004 /* WordbookEnglishAverageWordLengthDistributionTests.swift */,
 				E73000000000000000000006 /* SymbolCatalogTests.swift */,
 			);
 			path = QingjianTests;
@@ -578,6 +584,7 @@
 				F08700000000000000000002 /* WordbookEnglishAlternationDistributionTests.swift in Sources */,
 				F08800000000000000000002 /* WordbookEnglishLongestWordDistributionTests.swift in Sources */,
 				F08900000000000000000002 /* WordbookEnglishShortestWordDistributionTests.swift in Sources */,
+				F09000000000000000000002 /* WordbookEnglishAverageWordLengthDistributionTests.swift in Sources */,
 				E73000000000000000000005 /* SymbolCatalogTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -621,6 +628,7 @@
 				F08700000000000000000001 /* WordbookEnglishAlternationDistribution.swift in Sources */,
 				F08800000000000000000001 /* WordbookEnglishLongestWordDistribution.swift in Sources */,
 				F08900000000000000000001 /* WordbookEnglishShortestWordDistribution.swift in Sources */,
+				F09000000000000000000001 /* WordbookEnglishAverageWordLengthDistribution.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -724,7 +732,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 88;
+				CURRENT_PROJECT_VERSION = 89;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -734,7 +742,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.85;
+				MARKETING_VERSION = 0.3.86;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;
@@ -789,7 +797,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 88;
+				CURRENT_PROJECT_VERSION = 89;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -799,7 +807,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.85;
+				MARKETING_VERSION = 0.3.86;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;
