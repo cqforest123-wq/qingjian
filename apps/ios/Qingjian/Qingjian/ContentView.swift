@@ -1100,6 +1100,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishDoubleLetterDistribution(entries: entries)
     }
 
+    private var englishEndingDistribution: WordbookEnglishEndingDistribution {
+        WordbookEnglishEndingDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1746,6 +1750,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按整条 english 字段统计相邻相同英文字母对的处数，忽略大小写，只计 A–Z 和 a–z；非字母会中断相邻关系，三连相同字母计 2 处。占比按有效条目数计算。空英文或无英文字母的条目单独列为异常，占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文词尾构成分布") {
+                if englishEndingDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishEndingDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishEnding\(item.offset)")
+                    }
+                    if englishEndingDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishEndingDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishEndingDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishEndingAnomaly")
+                    }
+                }
+                Text("只看整条 english 字段最后一个英文字母，忽略其后的标点、空格和数字，并忽略大小写。以 e 结尾包含不发音 e 的常见拼写规律；其余结尾分为其他元音、y 和其他辅音。桶占比按有效条目数计算；空英文或无英文字母的条目单独列为异常，占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
