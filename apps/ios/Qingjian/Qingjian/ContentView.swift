@@ -1128,6 +1128,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishLongestWordDistribution(entries: entries)
     }
 
+    private var englishShortestWordDistribution: WordbookEnglishShortestWordDistribution {
+        WordbookEnglishShortestWordDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2012,6 +2016,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按非英文字母分隔整条英文，统计每个连续英文字母串的长度并取最长值；数字、标点和空格均作分隔符，忽略大小写。桶占比按有效条目数计算，异常占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文最短单词长度分布") {
+                if englishShortestWordDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishShortestWordDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishShortestWord\(item.offset)")
+                    }
+                    if englishShortestWordDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishShortestWordDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishShortestWordDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishShortestWordAnomaly")
+                    }
+                }
+                Text("按非英文字母分隔整条英文，统计每个连续英文字母串的长度并取最短值；数字、标点和空格均作分隔符，忽略大小写。桶占比按有效条目数计算，异常占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

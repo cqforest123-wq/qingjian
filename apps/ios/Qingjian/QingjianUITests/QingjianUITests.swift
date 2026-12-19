@@ -477,6 +477,23 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(section.exists)
     }
 
+    func testWordbookStatisticsShowsEnglishShortestWordDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文最短单词长度分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 112), "英文最短单词长度分布 Section 标题应可见")
+        let firstRow = app.descendants(matching: .any)["wordbookEnglishShortestWord0"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 112), "英文最短单词长度分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("1 个字母"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
