@@ -1096,6 +1096,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishVowelRunDistribution(entries: entries)
     }
 
+    private var englishDoubleLetterDistribution: WordbookEnglishDoubleLetterDistribution {
+        WordbookEnglishDoubleLetterDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1708,6 +1712,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按整条 english 字段统计最长连续元音串长度，忽略大小写；a、e、i、o、u 为元音，y 按辅音处理，空格、标点、数字及非英文字母会中断连续串。有英文字母但无元音的条目归入“无元音”；占比按有效条目数计算。空英文或无英文字母的条目单独列为异常，占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文双写字母分布") {
+                if englishDoubleLetterDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishDoubleLetterDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishDoubleLetter\(item.offset)")
+                    }
+                    if englishDoubleLetterDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishDoubleLetterDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishDoubleLetterDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishDoubleLetterAnomaly")
+                    }
+                }
+                Text("按整条 english 字段统计相邻相同英文字母对的处数，忽略大小写，只计 A–Z 和 a–z；非字母会中断相邻关系，三连相同字母计 2 处。占比按有效条目数计算。空英文或无英文字母的条目单独列为异常，占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
