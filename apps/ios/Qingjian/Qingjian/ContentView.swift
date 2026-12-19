@@ -1120,6 +1120,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishConsonantCountDistribution(entries: entries)
     }
 
+    private var englishAlternationDistribution: WordbookEnglishAlternationDistribution {
+        WordbookEnglishAlternationDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -1936,6 +1940,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("统计整条英文中的辅音字母个数，忽略大小写、空格、标点和数字；除 a、e、i、o、u 外的英文字母（包括 y）均计为辅音。桶占比按有效条目数计算，异常占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文元音辅音交替次数分布") {
+                if englishAlternationDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishAlternationDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishAlternation\(item.offset)")
+                    }
+                    if englishAlternationDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishAlternationDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishAlternationDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishAlternationAnomaly")
+                    }
+                }
+                Text("统计整条英文中字母元音与辅音相邻切换的次数，忽略大小写、空格、标点和数字；元音只包括 a、e、i、o、u，y 计为辅音。桶占比按有效条目数计算，异常占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
