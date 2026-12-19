@@ -427,6 +427,24 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("无元音"))
     }
 
+    func testWordbookStatisticsShowsEnglishConsonantCountDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文辅音个数分布"]
+        // 本 Section 在统计列表最末，默认 24 步拖动够不到，须放宽步数。
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 48), "英文辅音个数分布应接在英文元音个数分布之后")
+        let firstRow = app.descendants(matching: .any)["wordbookEnglishConsonantCount0"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 48), "英文辅音个数分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("无辅音"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
