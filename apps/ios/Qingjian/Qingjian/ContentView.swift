@@ -1168,6 +1168,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishInitialLetterDistribution(words: entries.map(\.english))
     }
 
+    private var englishFinalLetterDistribution: WordbookEnglishFinalLetterDistribution {
+        WordbookEnglishFinalLetterDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2392,6 +2396,52 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按每条英文的首字符统计，大小写不敏感；首字符不是英文字母或英文为空时计入异常/未知。各字母与异常/未知占比均按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文单词尾字母分布") {
+                if englishFinalLetterDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishFinalLetterDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.letter)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishFinalLetter\(item.element.letter)")
+                    }
+                    if englishFinalLetterDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常/其他（尾字符非英文字母）")
+                            Spacer()
+                            Text("\(englishFinalLetterDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishFinalLetterDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishFinalLetterAnomaly")
+                    }
+                    if englishFinalLetterDistribution.emptyCount > 0 {
+                        HStack {
+                            Text("空词")
+                            Spacer()
+                            Text("\(englishFinalLetterDistribution.emptyCount)")
+                            Text(String(format: "%.1f%%", englishFinalLetterDistribution.emptyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishFinalLetterEmpty")
+                    }
+                }
+                Text("按每条英文的最后一个字符统计，大小写不敏感；尾字符不是英文字母时计入异常/其他，空英文单列。各字母、异常/其他与空词占比均按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
