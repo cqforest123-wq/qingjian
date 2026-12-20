@@ -545,6 +545,23 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("中位数 2 个字母及以下"))
     }
 
+    func testWordbookStatisticsShowsEnglishModeWordLengthDistributionAtEnd() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文单词长度众数分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 384), "英文单词长度众数分布末尾 Section 标题应可见")
+        let firstRow = app.descendants(matching: .any)["wordbookEnglishModeWordLength0"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 384), "英文单词长度众数分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("众数 2 个字母及以下"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()

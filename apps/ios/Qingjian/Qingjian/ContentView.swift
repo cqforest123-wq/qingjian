@@ -1144,6 +1144,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishMedianWordLengthDistribution(entries: entries)
     }
 
+    private var englishModeWordLengthDistribution: WordbookEnglishModeWordLengthDistribution {
+        WordbookEnglishModeWordLengthDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2164,6 +2168,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，排序后取单词长度中位数，偶数个单词时取中间两数的平均值。数字、标点、空格和连字符均作分隔符。桶占比按有效条目数计算，异常占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文单词长度众数分布") {
+                if englishModeWordLengthDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishModeWordLengthDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishModeWordLength\(item.offset)")
+                    }
+                    if englishModeWordLengthDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishModeWordLengthDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishModeWordLengthDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishModeWordLengthAnomaly")
+                    }
+                }
+                Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，取出现次数最多的单词长度，众数并列时取较短长度。数字、标点、空格和连字符均作分隔符。桶占比按有效条目数计算，异常占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
