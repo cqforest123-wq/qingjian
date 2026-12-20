@@ -562,6 +562,27 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("众数 2 个字母及以下"))
     }
 
+    func testWordbookStatisticsShowsEnglishStdDevWordLengthDistributionAtEnd() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文单词长度标准差分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 448), "英文单词长度标准差分布末尾 Section 标题应可见")
+        let empty = app.staticTexts["暂无数据"]
+        let firstRow = app.descendants(matching: .any)["wordbookEnglishStdDevWordLength0"].firstMatch
+        XCTAssertTrue(empty.exists || scrollIntoView(firstRow, in: app, maxSteps: 448), "标准差分布应显示暂无数据或桶文案")
+        if firstRow.exists {
+            XCTAssertTrue(firstRow.label.contains("标准差 ≤0.5"))
+        } else {
+            XCTAssertTrue(empty.exists)
+        }
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
