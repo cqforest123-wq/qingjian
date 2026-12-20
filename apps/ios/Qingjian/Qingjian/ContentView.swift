@@ -1152,6 +1152,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishStdDevWordLengthDistribution(entries: entries)
     }
 
+    private var englishIQRWordLengthDistribution: WordbookEnglishIQRWordLengthDistribution {
+        WordbookEnglishIQRWordLengthDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2240,6 +2244,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，计算单词长度总体标准差（方差除以单词数）。桶占比按有效条目数计算，异常占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文单词长度四分位距分布") {
+                if englishIQRWordLengthDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishIQRWordLengthDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishIQRWordLength\(item.offset)")
+                    }
+                    if englishIQRWordLengthDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishIQRWordLengthDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishIQRWordLengthDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishIQRWordLengthAnomaly")
+                    }
+                }
+                Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，按 Tukey 铰链法计算单词长度四分位距（Q3−Q1），奇数个单词时总体中位数不计入两半。桶占比按有效条目数计算，异常占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

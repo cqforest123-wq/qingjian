@@ -583,6 +583,21 @@ final class QingjianUITests: XCTestCase {
         }
     }
 
+    func testWordbookStatisticsShowsEnglishIQRWordLengthDistributionAtEnd() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文单词长度四分位距分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 512), "英文单词长度四分位距分布末尾 Section 标题应可见")
+        let description = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Tukey 铰链法")).firstMatch
+        XCTAssertTrue(scrollIntoView(description, in: app, maxSteps: 512), "四分位距分布说明应可见")
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
