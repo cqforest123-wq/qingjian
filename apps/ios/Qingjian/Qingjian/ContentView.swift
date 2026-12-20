@@ -1160,6 +1160,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishSkewnessWordLengthDistribution(entries: entries)
     }
 
+    private var englishKurtosisWordLengthDistribution: WordbookEnglishKurtosisWordLengthDistribution {
+        WordbookEnglishKurtosisWordLengthDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2316,6 +2320,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，计算单词长度总体偏度（m3/m2^1.5，中心矩除以单词数）。单个单词或长度方差为 0 时偏度记为 0。桶占比按有效条目数计算，异常占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文单词长度峰度分布") {
+                if englishKurtosisWordLengthDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishKurtosisWordLengthDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishKurtosisWordLength\(item.offset)")
+                    }
+                    if englishKurtosisWordLengthDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（英文单词不足两个或长度方差为零）")
+                            Spacer()
+                            Text("\(englishKurtosisWordLengthDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishKurtosisWordLengthDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishKurtosisWordLengthAnomaly")
+                    }
+                }
+                Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，计算单词长度超额峰度（m4/m2²−3，使用总体中心矩）。英文单词不足两个或长度方差为零时列入异常。桶占比按有效条目数计算，异常占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
