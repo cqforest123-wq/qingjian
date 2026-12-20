@@ -1156,6 +1156,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishIQRWordLengthDistribution(entries: entries)
     }
 
+    private var englishSkewnessWordLengthDistribution: WordbookEnglishSkewnessWordLengthDistribution {
+        WordbookEnglishSkewnessWordLengthDistribution(entries: entries)
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2278,6 +2282,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，按 Tukey 铰链法计算单词长度四分位距（Q3−Q1），奇数个单词时总体中位数不计入两半。桶占比按有效条目数计算，异常占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文单词长度偏度分布") {
+                if englishSkewnessWordLengthDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishSkewnessWordLengthDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.name)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishSkewnessWordLength\(item.offset)")
+                    }
+                    if englishSkewnessWordLengthDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常（空英文或无英文字母）")
+                            Spacer()
+                            Text("\(englishSkewnessWordLengthDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishSkewnessWordLengthDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishSkewnessWordLengthAnomaly")
+                    }
+                }
+                Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，计算单词长度总体偏度（m3/m2^1.5，中心矩除以单词数）。单个单词或长度方差为 0 时偏度记为 0。桶占比按有效条目数计算，异常占比按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

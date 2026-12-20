@@ -598,6 +598,24 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(scrollIntoView(description, in: app, maxSteps: 512), "四分位距分布说明应可见")
     }
 
+    func testWordbookStatisticsShowsEnglishSkewnessWordLengthDistributionAtEnd() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文单词长度偏度分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 560), "英文单词长度偏度分布末尾 Section 标题应可见")
+        XCTAssertTrue(section.exists)
+        let firstRow = app.descendants(matching: .any)["wordbookEnglishSkewnessWordLength0"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 560), "英文单词长度偏度分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("偏度 <-1"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
