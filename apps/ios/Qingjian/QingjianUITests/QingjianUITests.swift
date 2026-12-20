@@ -634,6 +634,24 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("超额峰度 ≤-1"))
     }
 
+    func testWordbookStatisticsShowsEnglishInitialLetterDistributionAtEnd() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文单词首字母分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 720), "英文单词首字母分布末尾 Section 标题应可见")
+        XCTAssertTrue(section.exists)
+        let firstRow = app.descendants(matching: .any)["wordbookEnglishInitialLettera"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 720), "英文单词首字母分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("a"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()

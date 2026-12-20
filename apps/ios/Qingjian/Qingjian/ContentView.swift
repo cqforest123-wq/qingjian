@@ -1164,6 +1164,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishKurtosisWordLengthDistribution(entries: entries)
     }
 
+    private var englishInitialLetterDistribution: WordbookEnglishInitialLetterDistribution {
+        WordbookEnglishInitialLetterDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2354,6 +2358,40 @@ struct WordbookStatisticsView: View {
                     }
                 }
                 Text("按非英文字母分隔整条英文，忽略大小写；每段连续英文字母作为一个单词，计算单词长度超额峰度（m4/m2²−3，使用总体中心矩）。英文单词不足两个或长度方差为零时列入异常。桶占比按有效条目数计算，异常占比按总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("英文单词首字母分布") {
+                if englishInitialLetterDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(englishInitialLetterDistribution.rows.enumerated()), id: \.offset) { item in
+                        HStack {
+                            Text(item.element.letter)
+                            Spacer()
+                            Text("\(item.element.count)")
+                            Text(String(format: "%.1f%%", item.element.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishInitialLetter\(item.element.letter)")
+                    }
+                    if englishInitialLetterDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常/未知（首字符非英文字母或为空）")
+                            Spacer()
+                            Text("\(englishInitialLetterDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishInitialLetterDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("wordbookEnglishInitialLetterAnomaly")
+                    }
+                }
+                Text("按每条英文的首字符统计，大小写不敏感；首字符不是英文字母或英文为空时计入异常/未知。各字母与异常/未知占比均按总数计算。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
