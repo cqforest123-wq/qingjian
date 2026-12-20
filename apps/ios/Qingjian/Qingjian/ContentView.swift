@@ -1172,6 +1172,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishFinalLetterDistribution(words: entries.map(\.english))
     }
 
+    private var englishVowelRatioDistribution: WordbookEnglishVowelRatioDistribution {
+        WordbookEnglishVowelRatioDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2445,6 +2449,50 @@ struct WordbookStatisticsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            Section("英文单词元音比例分布") {
+                if englishVowelRatioDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(englishVowelRatioDistribution.rows) { row in
+                        HStack {
+                            Text(row.label)
+                            Spacer()
+                            Text("\(row.count)")
+                            Text(String(format: "%.1f%%", row.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if englishVowelRatioDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常/无英文字母")
+                            Spacer()
+                            Text("\(englishVowelRatioDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishVowelRatioDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if englishVowelRatioDistribution.emptyCount > 0 {
+                        HStack {
+                            Text("空词")
+                            Spacer()
+                            Text("\(englishVowelRatioDistribution.emptyCount)")
+                            Text(String(format: "%.1f%%", englishVowelRatioDistribution.emptyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                Text("按每条英文中英文字母的元音比例分桶；只统计 a-z 与 A-Z，大小写不敏感。非空但无英文字母与空英文分别单列，占比按生词总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-vowel-ratio-distribution")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
