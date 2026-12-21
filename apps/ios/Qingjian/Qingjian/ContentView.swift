@@ -1184,6 +1184,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishDistinctConsonantDistribution(words: entries.map(\.english))
     }
 
+    private var englishLetterSpanDistribution: WordbookEnglishLetterSpanDistribution {
+        WordbookEnglishLetterSpanDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2589,6 +2593,50 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbookEnglishDistinctConsonantDistributionSection")
+            Section("英文单词字母跨度分布") {
+                if englishLetterSpanDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(englishLetterSpanDistribution.rows) { row in
+                        HStack {
+                            Text(row.label)
+                            Spacer()
+                            Text("\(row.count)")
+                            Text(String(format: "%.1f%%", row.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if englishLetterSpanDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常/无英文字母")
+                            Spacer()
+                            Text("\(englishLetterSpanDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishLetterSpanDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if englishLetterSpanDistribution.emptyCount > 0 {
+                        HStack {
+                            Text("空词")
+                            Spacer()
+                            Text("\(englishLetterSpanDistribution.emptyCount)")
+                            Text(String(format: "%.1f%%", englishLetterSpanDistribution.emptyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                Text("只统计 a-z 与 A-Z，大小写不敏感；字母跨度为单词中最大与最小字母的字母表距离，按跨度分桶。非空但无英文字母与空英文分别单列，占比按生词总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-letter-span-distribution")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
