@@ -778,6 +778,27 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("峰值 1"))
     }
 
+    func testWordbookStatisticsShowsEnglishAlphabeticalDescendingRunDistributionAfterIncreasingRunPeak() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let increasingSection = app.staticTexts["英文单词字母递增段峰值分布"]
+        let descendingSection = app.staticTexts["英文单词字母递减段峰值分布"]
+        XCTAssertTrue(scrollIntoView(descendingSection, in: app, maxSteps: 1800), "英文单词字母递减段峰值分布 Section 标题应可见")
+        XCTAssertTrue(increasingSection.exists)
+        XCTAssertTrue(descendingSection.exists)
+        XCTAssertTrue(increasingSection.frame.minY < descendingSection.frame.minY, "递减段 Section 应接在递增段 Section 之后")
+        let firstRow = app.descendants(matching: .any)["峰值 1"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 1800), "英文单词字母递减段峰值分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("峰值 1"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()

@@ -1196,6 +1196,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishAlphabeticalRunDistribution(words: entries.map(\.english))
     }
 
+    private var englishAlphabeticalDescendingRunDistribution: WordbookEnglishAlphabeticalDescendingRunDistribution {
+        WordbookEnglishAlphabeticalDescendingRunDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2729,6 +2733,48 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbook-english-alphabetical-run")
+            Section("英文单词字母递减段峰值分布") {
+                if englishAlphabeticalDescendingRunDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(englishAlphabeticalDescendingRunDistribution.rows) { row in
+                        HStack {
+                            Text(row.label)
+                            Spacer()
+                            Text("\(row.count)")
+                            if let percentage = row.percentage {
+                                Text(String(format: "%.1f%%", percentage))
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 52, alignment: .trailing)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if englishAlphabeticalDescendingRunDistribution.invalidCount > 0 {
+                        HStack {
+                            Text("无效/未知（无英文字母）")
+                            Spacer()
+                            Text("\(englishAlphabeticalDescendingRunDistribution.invalidCount)")
+                            if let percentage = englishAlphabeticalDescendingRunDistribution.invalidPercentage {
+                                Text(String(format: "%.1f%%", percentage))
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 52, alignment: .trailing)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if let peakLabel = englishAlphabeticalDescendingRunDistribution.peakLabel {
+                        Text("峰值档：\(peakLabel)")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text("只统计 a-z 与 A-Z，大小写不敏感；忽略空格、连字符及其他非字母字符后连续计算严格递减段，按最长段长度 1、2、3、4+ 分档。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值档并列时取较小档。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-english-alphabetical-descending-run")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
