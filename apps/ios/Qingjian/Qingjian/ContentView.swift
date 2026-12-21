@@ -1188,6 +1188,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishLetterSpanDistribution(words: entries.map(\.english))
     }
 
+    private var englishLetterRepeatPeakDistribution: WordbookEnglishLetterRepeatPeakDistribution {
+        WordbookEnglishLetterRepeatPeakDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2637,6 +2641,48 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbook-letter-span-distribution")
+            Section("英文单词字母重复峰值分布") {
+                if englishLetterRepeatPeakDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(englishLetterRepeatPeakDistribution.rows) { row in
+                        HStack {
+                            Text(row.label)
+                            Spacer()
+                            Text("\(row.count)")
+                            if let percentage = row.percentage {
+                                Text(String(format: "%.1f%%", percentage))
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 52, alignment: .trailing)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if englishLetterRepeatPeakDistribution.invalidCount > 0 {
+                        HStack {
+                            Text("无效/未知（无英文字母）")
+                            Spacer()
+                            Text("\(englishLetterRepeatPeakDistribution.invalidCount)")
+                            if let percentage = englishLetterRepeatPeakDistribution.invalidPercentage {
+                                Text(String(format: "%.1f%%", percentage))
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 52, alignment: .trailing)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if let peakLabel = englishLetterRepeatPeakDistribution.peakLabel {
+                        Text("峰值档：\(peakLabel)")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text("只统计 a-z 与 A-Z，大小写不敏感；重复峰值为同一字母在单词中出现次数的最大值，按 1、2、3、4+ 分档。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值档并列时取较小档。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-letter-repeat-peak")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
