@@ -1180,6 +1180,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishDistinctVowelDistribution(words: entries.map(\.english))
     }
 
+    private var englishDistinctConsonantDistribution: WordbookEnglishDistinctConsonantDistribution {
+        WordbookEnglishDistinctConsonantDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2541,6 +2545,50 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbook-distinct-vowel-distribution")
+            Section("英文单词辅音种类数分布") {
+                if englishDistinctConsonantDistribution.total == 0 {
+                    Text("暂无数据")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(englishDistinctConsonantDistribution.rows) { row in
+                        HStack {
+                            Text(row.label)
+                            Spacer()
+                            Text("\(row.count)")
+                            Text(String(format: "%.1f%%", row.percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if englishDistinctConsonantDistribution.anomalyCount > 0 {
+                        HStack {
+                            Text("异常/无英文字母")
+                            Spacer()
+                            Text("\(englishDistinctConsonantDistribution.anomalyCount)")
+                            Text(String(format: "%.1f%%", englishDistinctConsonantDistribution.anomalyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if englishDistinctConsonantDistribution.emptyCount > 0 {
+                        HStack {
+                            Text("空词")
+                            Spacer()
+                            Text("\(englishDistinctConsonantDistribution.emptyCount)")
+                            Text(String(format: "%.1f%%", englishDistinctConsonantDistribution.emptyPercentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                Text("只统计 a-z 与 A-Z，辅音为非 aeiou 的英文字母且大小写不敏感；按每条英文中不同辅音的种类数分桶。非空但无英文字母与空英文分别单列，占比按生词总数计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbookEnglishDistinctConsonantDistributionSection")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
