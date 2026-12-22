@@ -1015,6 +1015,24 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("倒数第 2 位起元音连排"))
     }
 
+    func testWordbookStatisticsShowsEnglishFirstConsonantRunPositionDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文首个辅音连排位置分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 1800), "英文首个辅音连排位置分布 Section 标题应可见")
+        XCTAssertTrue(section.exists)
+        let firstRow = app.descendants(matching: .any)["第 1 位起辅音连排"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 1800), "英文首个辅音连排位置分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("第 1 位起辅音连排"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
