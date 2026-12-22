@@ -14,6 +14,7 @@
 		LR0000000000000000000001 /* WordbookEnglishLastRepeatedLetterPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = LR0000000000000000000003 /* WordbookEnglishLastRepeatedLetterPositionDistribution.swift */; };
 		FU0000000000000000000001 /* WordbookEnglishFirstUniqueLetterPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = FU0000000000000000000003 /* WordbookEnglishFirstUniqueLetterPositionDistribution.swift */; };
 		LU0000000000000000000001 /* WordbookEnglishLastUniqueLetterPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = LU0000000000000000000003 /* WordbookEnglishLastUniqueLetterPositionDistribution.swift */; };
+FD0000000000000000000001 /* WordbookEnglishFirstDoubleLetterPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000003 /* WordbookEnglishFirstDoubleLetterPositionDistribution.swift */; };
 		FC0000000000000000000002 /* WordbookEnglishFirstConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0000000000000000000004 /* WordbookEnglishFirstConsonantPositionDistributionTests.swift */; };
 		LV0000000000000000000002 /* WordbookEnglishLastVowelPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = LV0000000000000000000004 /* WordbookEnglishLastVowelPositionDistributionTests.swift */; };
 		LC0000000000000000000002 /* WordbookEnglishLastConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = LC0000000000000000000004 /* WordbookEnglishLastConsonantPositionDistributionTests.swift */; };
@@ -21,6 +22,7 @@
 		LR0000000000000000000002 /* WordbookEnglishLastRepeatedLetterPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = LR0000000000000000000004 /* WordbookEnglishLastRepeatedLetterPositionDistributionTests.swift */; };
 		FU0000000000000000000002 /* WordbookEnglishFirstUniqueLetterPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FU0000000000000000000004 /* WordbookEnglishFirstUniqueLetterPositionDistributionTests.swift */; };
 		LU0000000000000000000002 /* WordbookEnglishLastUniqueLetterPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = LU0000000000000000000004 /* WordbookEnglishLastUniqueLetterPositionDistributionTests.swift */; };
+FD0000000000000000000002 /* WordbookEnglishFirstDoubleLetterPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000004 /* WordbookEnglishFirstDoubleLetterPositionDistributionTests.swift */; };
 		FA0000000000000000000001 /* WordbookEnglishAlphabeticalDescendingRunDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000003 /* WordbookEnglishAlphabeticalDescendingRunDistribution.swift */; };
 		FB0000000000000000000001 /* WordbookEnglishFirstVowelPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0000000000000000000003 /* WordbookEnglishFirstVowelPositionDistribution.swift */; };
 		FB0000000000000000000002 /* WordbookEnglishFirstVowelPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0000000000000000000004 /* WordbookEnglishFirstVowelPositionDistributionTests.swift */; };
@@ -183,6 +185,7 @@
 		LR0000000000000000000003 /* WordbookEnglishLastRepeatedLetterPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastRepeatedLetterPositionDistribution.swift; sourceTree = "<group>"; };
 		FU0000000000000000000003 /* WordbookEnglishFirstUniqueLetterPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstUniqueLetterPositionDistribution.swift; sourceTree = "<group>"; };
 		LU0000000000000000000003 /* WordbookEnglishLastUniqueLetterPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastUniqueLetterPositionDistribution.swift; sourceTree = "<group>"; };
+FD0000000000000000000003 /* WordbookEnglishFirstDoubleLetterPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstDoubleLetterPositionDistribution.swift; sourceTree = "<group>"; };
 		FC0000000000000000000004 /* WordbookEnglishFirstConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
 		LV0000000000000000000004 /* WordbookEnglishLastVowelPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastVowelPositionDistributionTests.swift; sourceTree = "<group>"; };
 		LC0000000000000000000004 /* WordbookEnglishLastConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
@@ -190,6 +193,7 @@
 		LR0000000000000000000004 /* WordbookEnglishLastRepeatedLetterPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastRepeatedLetterPositionDistributionTests.swift; sourceTree = "<group>"; };
 		FU0000000000000000000004 /* WordbookEnglishFirstUniqueLetterPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstUniqueLetterPositionDistributionTests.swift; sourceTree = "<group>"; };
 		LU0000000000000000000004 /* WordbookEnglishLastUniqueLetterPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastUniqueLetterPositionDistributionTests.swift; sourceTree = "<group>"; };
+FD0000000000000000000004 /* WordbookEnglishFirstDoubleLetterPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstDoubleLetterPositionDistributionTests.swift; sourceTree = "<group>"; };
 		F09F00000000000000000003 /* WordbookEnglishAlphabeticalRunDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishAlphabeticalRunDistribution.swift; sourceTree = "<group>"; };
 		F09F00000000000000000004 /* WordbookEnglishAlphabeticalRunDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishAlphabeticalRunDistributionTests.swift; sourceTree = "<group>"; };
 		FA0000000000000000000003 /* WordbookEnglishAlphabeticalDescendingRunDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishAlphabeticalDescendingRunDistribution.swift; sourceTree = "<group>"; };
@@ -426,6 +430,7 @@
 				LR0000000000000000000003 /* WordbookEnglishLastRepeatedLetterPositionDistribution.swift */,
 				FU0000000000000000000003 /* WordbookEnglishFirstUniqueLetterPositionDistribution.swift */,
 				LU0000000000000000000003 /* WordbookEnglishLastUniqueLetterPositionDistribution.swift */,
+				FD0000000000000000000003 /* WordbookEnglishFirstDoubleLetterPositionDistribution.swift */,
 			);
 			path = Qingjian;
 			sourceTree = "<group>";
@@ -485,6 +490,7 @@
 				LR0000000000000000000004 /* WordbookEnglishLastRepeatedLetterPositionDistributionTests.swift */,
 				FU0000000000000000000004 /* WordbookEnglishFirstUniqueLetterPositionDistributionTests.swift */,
 				LU0000000000000000000004 /* WordbookEnglishLastUniqueLetterPositionDistributionTests.swift */,
+				FD0000000000000000000004 /* WordbookEnglishFirstDoubleLetterPositionDistributionTests.swift */,
 				E73000000000000000000006 /* SymbolCatalogTests.swift */,
 			);
 			path = QingjianTests;
@@ -753,6 +759,7 @@
 				LR0000000000000000000002 /* WordbookEnglishLastRepeatedLetterPositionDistributionTests.swift in Sources */,
 				FU0000000000000000000002 /* WordbookEnglishFirstUniqueLetterPositionDistributionTests.swift in Sources */,
 				LU0000000000000000000002 /* WordbookEnglishLastUniqueLetterPositionDistributionTests.swift in Sources */,
+				FD0000000000000000000002 /* WordbookEnglishFirstDoubleLetterPositionDistributionTests.swift in Sources */,
 				E73000000000000000000005 /* SymbolCatalogTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -821,6 +828,7 @@
 				LR0000000000000000000001 /* WordbookEnglishLastRepeatedLetterPositionDistribution.swift in Sources */,
 				FU0000000000000000000001 /* WordbookEnglishFirstUniqueLetterPositionDistribution.swift in Sources */,
 				LU0000000000000000000001 /* WordbookEnglishLastUniqueLetterPositionDistribution.swift in Sources */,
+				FD0000000000000000000001 /* WordbookEnglishFirstDoubleLetterPositionDistribution.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
