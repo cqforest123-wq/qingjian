@@ -25,7 +25,7 @@ final class QingjianUITests: XCTestCase {
 
     /// 用元素框定位到窗口安全区内，不依赖静态文本的 isHittable 状态。
     private func scrollIntoView(_ element: XCUIElement, in app: XCUIApplication,
-                                maxSteps: Int = 24) -> Bool {
+                                maxSteps: Int = 80) -> Bool {
         let window = app.windows.firstMatch
         guard window.waitForExistence(timeout: 5) else { return false }
         let windowFrame = window.frame
@@ -817,6 +817,24 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("第 1 位"))
     }
 
+    func testWordbookStatisticsShowsEnglishFirstConsonantPositionDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文首个辅音位置分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 1800), "英文首个辅音位置分布 Section 标题应可见")
+        XCTAssertTrue(section.exists)
+        let firstRow = app.descendants(matching: .any)["第 1 位"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 1800), "英文首个辅音位置分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("第 1 位"))
+    }
+
     func testWordbookDueForecastReconciles() throws {
         let app = XCUIApplication()
         app.terminate()
@@ -873,12 +891,17 @@ final class QingjianUITests: XCTestCase {
         // 条目在筛选器下方，Form 懒加载未必实例化；小步上拖把它带进可见区，
         // 大步 scrollIntoView 会整段跳过生词本节。
         func reveal(_ entry: XCUIElement) -> Bool {
-            for _ in 0..<8 where !entry.exists {
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
-                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            // 小步双向扫描：单向大步拖动在高负载下步距不可控，会整段跳过
+            // 生词本节且条目被懒加载回收，越拖越找不到。
+            func drag(from startY: CGFloat, to endY: CGFloat) {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY))
                 start.press(forDuration: 0.25, thenDragTo: end)
                 usleep(200_000)
             }
+            for _ in 0..<16 where !entry.exists { drag(from: 0.65, to: 0.58) }
+            for _ in 0..<32 where !entry.exists { drag(from: 0.58, to: 0.65) }
+            for _ in 0..<32 where !entry.exists { drag(from: 0.65, to: 0.58) }
             return entry.exists
         }
 
@@ -915,56 +938,79 @@ final class QingjianUITests: XCTestCase {
         app.launch()
 
         let picker = app.buttons["wordbookSortPicker"]
-        XCTAssertTrue(scrollIntoView(picker, in: app), "生词本排序器应可见")
+        XCTAssertTrue(scrollIntoView(picker, in: app, maxSteps: 80), "生词本排序器应可见")
         let summary = app.staticTexts["wordbookFilterSummary"]
-        let thanks = app.staticTexts["谢谢"]
-        let bye = app.staticTexts["再见"]
-
         func helloEntry() -> XCUIElement {
             let predicate = NSPredicate(format: "label == %@", "你好")
-            let hellos = app.staticTexts.matching(predicate)
-            return hellos.element(boundBy: max(0, hellos.count - 1))
-        }
-
-        func reveal(_ entry: XCUIElement) -> Bool {
-            for _ in 0..<8 where !entry.exists {
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
-                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                start.press(forDuration: 0.25, thenDragTo: end)
-                usleep(200_000)
+            let matches = app.staticTexts.matching(predicate).allElementsBoundByIndex
+            guard let entry = matches.filter({ $0.exists && !$0.frame.isEmpty }).max(by: { $0.frame.minY < $1.frame.minY }) else {
+                return app.staticTexts["__missing_wordbook_entry_你好"]
             }
-            return entry.exists
+            return entry
         }
 
         func selectSort(_ name: String) {
-            XCTAssertTrue(scrollIntoView(picker, in: app), "排序器应可重新定位")
+            XCTAssertTrue(scrollIntoView(picker, in: app, maxSteps: 80), "排序器应可重新定位")
             picker.tap()
-            let option = app.buttons[name]
+            let option = app.buttons[name].firstMatch
             XCTAssertTrue(option.waitForExistence(timeout: 5), "应显示排序选项：\(name)")
+            let deadline = Date().addingTimeInterval(3)
+            while !option.isHittable && Date() < deadline {
+                usleep(100_000)
+            }
+            XCTAssertTrue(option.isHittable, "排序选项应可点击：\(name)")
             option.tap()
             XCTAssertTrue(summary.waitForExistence(timeout: 5))
             XCTAssertEqual(summary.label, "3 / 共 3 条")
         }
 
-        func assertOrder(_ entries: [XCUIElement], message: String) {
+        func entry(named name: String) -> XCUIElement {
+            if name == "你好" { return helloEntry() }
+            return app.staticTexts[name]
+        }
+
+        func assertOrder(_ names: [String], message: String) {
+            XCTAssertTrue(scrollIntoView(picker, in: app, maxSteps: 80), "排序器应可重新定位到生词本顶部")
+            let window = app.windows.firstMatch.frame
+            func allVisible() -> Bool {
+                names.allSatisfy { name in
+                    let entry = entry(named: name)
+                    guard entry.exists else { return false }
+                    let frame = entry.frame
+                    return !frame.isEmpty && window.contains(CGPoint(x: frame.midX, y: frame.midY))
+                }
+            }
+            func drag(from startY: CGFloat, to endY: CGFloat) {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY))
+                start.press(forDuration: 0.2, thenDragTo: end)
+                usleep(180_000)
+            }
+            for _ in 0..<24 where !allVisible() { drag(from: 0.65, to: 0.56) }
+            if !allVisible() {
+                for _ in 0..<24 where !allVisible() { drag(from: 0.56, to: 0.65) }
+            }
+            XCTAssertTrue(allVisible(), "三个生词本条目应同时存在且位于可见窗口内")
+            let entries = names.map { entry(named: $0) }
             for entry in entries {
-                XCTAssertTrue(reveal(entry), "应能找到条目：\(entry.label)")
+                XCTAssertTrue(entry.exists, "应能找到条目：\(entry.label)")
+                XCTAssertFalse(entry.frame.isEmpty, "条目 frame 应非空：\(entry.label)")
             }
             let positions = entries.map { $0.frame.minY }
             XCTAssertEqual(positions, positions.sorted(), message)
         }
 
         selectSort("最新收藏")
-        assertOrder([thanks, helloEntry(), bye], message: "最新收藏应按收藏时间降序")
+        assertOrder(["谢谢", "你好", "再见"], message: "最新收藏应按收藏时间降序")
 
         selectSort("最早收藏")
-        assertOrder([bye, helloEntry(), thanks], message: "最早收藏应按收藏时间升序")
+        assertOrder(["再见", "你好", "谢谢"], message: "最早收藏应按收藏时间升序")
 
         selectSort("到期优先")
-        assertOrder([helloEntry(), thanks, bye], message: "到期优先应按到期时间排序且已掌握沉底")
+        assertOrder(["你好", "谢谢", "再见"], message: "到期优先应按到期时间排序且已掌握沉底")
 
         selectSort("英文 A–Z")
-        assertOrder([bye, helloEntry(), thanks], message: "英文 A–Z 应按英文小写升序")
+        assertOrder(["再见", "你好", "谢谢"], message: "英文 A–Z 应按英文小写升序")
     }
 
     func testWordbookEntryDetailAndReset() throws {
