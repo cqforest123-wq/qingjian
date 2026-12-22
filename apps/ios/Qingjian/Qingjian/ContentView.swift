@@ -1272,6 +1272,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishLastTripleVowelPositionDistribution(words: entries.map(\.english))
     }
 
+    private var englishFirstQuadrupleConsonantPositionDistribution: WordbookEnglishFirstQuadrupleConsonantPositionDistribution {
+        WordbookEnglishFirstQuadrupleConsonantPositionDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -3513,6 +3517,43 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbook-english-last-triple-vowel-position")
+            Section("英文首个四连辅音位置分布") {
+                ForEach(englishFirstQuadrupleConsonantPositionDistribution.rows) { row in
+                    HStack {
+                        Text(row.label)
+                        Spacer()
+                        Text("\(row.count)")
+                        if let percentage = row.percentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if englishFirstQuadrupleConsonantPositionDistribution.invalidCount > 0 {
+                    HStack {
+                        Text("无效/未知（无英文字母）")
+                        Spacer()
+                        Text("\(englishFirstQuadrupleConsonantPositionDistribution.invalidCount)")
+                        if let percentage = englishFirstQuadrupleConsonantPositionDistribution.invalidPercentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let peakLabel = englishFirstQuadrupleConsonantPositionDistribution.peakLabel {
+                    Text("峰值档：\(peakLabel)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Text("只统计 a-z 与 A-Z，大小写不敏感，元音只算 a、e、i、o、u，其余字母（含 y）按辅音计；忽略空格、连字符及其他非字母字符后，按首个相邻四辅音的起始字母位置分为第 1 至第 4 位起四连辅音、第 5 位及更靠后起四连辅音、无四连辅音。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值并列时取最前一档。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-english-first-quadruple-consonant-position")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
