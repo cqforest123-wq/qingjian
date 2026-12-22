@@ -1220,6 +1220,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishFirstRepeatedLetterPositionDistribution(words: entries.map(\.english))
     }
 
+    private var englishLastRepeatedLetterPositionDistribution: WordbookEnglishLastRepeatedLetterPositionDistribution {
+        WordbookEnglishLastRepeatedLetterPositionDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2980,6 +2984,43 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbook-english-first-repeated-letter-position")
+            Section("英文末个重复字母位置分布") {
+                ForEach(englishLastRepeatedLetterPositionDistribution.rows) { row in
+                    HStack {
+                        Text(row.label)
+                        Spacer()
+                        Text("\(row.count)")
+                        if let percentage = row.percentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if englishLastRepeatedLetterPositionDistribution.invalidCount > 0 {
+                    HStack {
+                        Text("无效/未知（无英文字母）")
+                        Spacer()
+                        Text("\(englishLastRepeatedLetterPositionDistribution.invalidCount)")
+                        if let percentage = englishLastRepeatedLetterPositionDistribution.invalidPercentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let peakLabel = englishLastRepeatedLetterPositionDistribution.peakLabel {
+                    Text("峰值档：\(peakLabel)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Text("只统计 a-z 与 A-Z，大小写不敏感；忽略空格、连字符及其他非字母字符后，从词尾往前扫，按首个与后面字母重复的字母距词尾位置分为倒数第 2 至第 5 位、倒数第 6 位及以后、无重复字母。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值并列时取最前一档。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-english-last-repeated-letter-position")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
