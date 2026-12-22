@@ -1348,6 +1348,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishFirstOctupleVowelPositionDistribution(words: entries.map(\.english))
     }
 
+    private var englishLastOctupleVowelPositionDistribution: WordbookEnglishLastOctupleVowelPositionDistribution {
+        WordbookEnglishLastOctupleVowelPositionDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -4292,6 +4296,43 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbook-english-first-octuple-vowel-position")
+            Section("英文末个八连元音位置分布") {
+                ForEach(englishLastOctupleVowelPositionDistribution.rows) { row in
+                    HStack {
+                        Text(row.label)
+                        Spacer()
+                        Text("\(row.count)")
+                        if let percentage = row.percentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if englishLastOctupleVowelPositionDistribution.invalidCount > 0 {
+                    HStack {
+                        Text("无效/未知（无英文字母）")
+                        Spacer()
+                        Text("\(englishLastOctupleVowelPositionDistribution.invalidCount)")
+                        if let percentage = englishLastOctupleVowelPositionDistribution.invalidPercentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let peakLabel = englishLastOctupleVowelPositionDistribution.peakLabel {
+                    Text("峰值档：\(peakLabel)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Text("只统计 a-z 与 A-Z，大小写不敏感，元音只算 a、e、i、o、u，y 按辅音计；忽略空格、连字符及其他非字母字符后，按末个相邻八元音的起始字母距词尾位置分为倒数第 8 至第 11 位起八连元音、倒数第 12 位及更靠前起八连元音、无八连元音。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值并列时取最前一档。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-english-last-octuple-vowel-position")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
