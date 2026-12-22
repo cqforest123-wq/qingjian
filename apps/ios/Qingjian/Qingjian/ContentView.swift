@@ -1212,6 +1212,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishLastVowelPositionDistribution(words: entries.map(\.english))
     }
 
+    private var englishLastConsonantPositionDistribution: WordbookEnglishLastConsonantPositionDistribution {
+        WordbookEnglishLastConsonantPositionDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -2898,6 +2902,43 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbook-english-last-vowel-position")
+            Section("英文末个辅音位置分布") {
+                ForEach(englishLastConsonantPositionDistribution.rows) { row in
+                    HStack {
+                        Text(row.label)
+                        Spacer()
+                        Text("\(row.count)")
+                        if let percentage = row.percentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if englishLastConsonantPositionDistribution.invalidCount > 0 {
+                    HStack {
+                        Text("无效/未知（无英文字母）")
+                        Spacer()
+                        Text("\(englishLastConsonantPositionDistribution.invalidCount)")
+                        if let percentage = englishLastConsonantPositionDistribution.invalidPercentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let peakLabel = englishLastConsonantPositionDistribution.peakLabel {
+                    Text("峰值档：\(peakLabel)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Text("只统计 a-z 与 A-Z，大小写不敏感；忽略空格、连字符及其他非字母字符后，按末个辅音（英文字母中除 a、e、i、o、u 外的字母；y 算辅音）距词尾的位置分为倒数第 1 至第 4 位、倒数第 5 位及以后、无辅音。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值并列时取最前一档。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-english-last-consonant-position")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
