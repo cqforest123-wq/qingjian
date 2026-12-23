@@ -1408,6 +1408,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishLastDuodecupleConsonantPositionDistribution(words: entries.map(\.english))
     }
 
+    private var englishFirstDuodecupleVowelPositionDistribution: WordbookEnglishFirstDuodecupleVowelPositionDistribution {
+        WordbookEnglishFirstDuodecupleVowelPositionDistribution(words: entries.map(\.english))
+    }
+
     private var stageDistribution: WordbookStageDistribution {
         WordbookStageDistribution(entries: entries)
     }
@@ -4907,6 +4911,43 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityIdentifier("wordbook-english-last-duodecuple-consonant-position")
+            Section("英文首个十二连元音位置分布") {
+                ForEach(englishFirstDuodecupleVowelPositionDistribution.rows) { row in
+                    HStack {
+                        Text(row.label)
+                        Spacer()
+                        Text("\(row.count)")
+                        if let percentage = row.percentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if englishFirstDuodecupleVowelPositionDistribution.invalidCount > 0 {
+                    HStack {
+                        Text("无效/未知（无英文字母）")
+                        Spacer()
+                        Text("\(englishFirstDuodecupleVowelPositionDistribution.invalidCount)")
+                        if let percentage = englishFirstDuodecupleVowelPositionDistribution.invalidPercentage {
+                            Text(String(format: "%.1f%%", percentage))
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 52, alignment: .trailing)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let peakLabel = englishFirstDuodecupleVowelPositionDistribution.peakLabel {
+                    Text("峰值档：\(peakLabel)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Text("只统计 a-z 与 A-Z，大小写不敏感，元音只算 a、e、i、o、u，y 按辅音计；忽略空格、连字符及其他非字母字符后，按首个相邻十二元音的起始位置分为第 1 至第 4 位起十二连元音、第 5 位及更靠后起十二连元音、无十二连元音。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值并列时取最前一档。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("wordbook-english-first-duodecuple-vowel-position")
         }
         .navigationTitle("复习统计")
         .navigationBarTitleDisplayMode(.inline)
