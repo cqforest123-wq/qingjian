@@ -4565,6 +4565,24 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains("倒数第 51 位起五十一连辅音"))
     }
 
+    func testWordbookStatisticsShowsWordbookEnglishLastDuquinquagintupleConsonantPositionDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文末个五十二连辅音位置分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 2000), "英文末个五十二连辅音位置分布 Section 标题应可见")
+        XCTAssertTrue(section.exists)
+        let firstRow = app.descendants(matching: .any)["倒数第 52 位起五十二连辅音"].firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 2000), "英文末个五十二连辅音位置分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains("倒数第 52 位起五十二连辅音"))
+    }
+
     func testWordbookStatisticsShowsWordbookEnglishFirstUnquinquagintupleVowelPositionDistribution() throws {
         let app = XCUIApplication()
         app.terminate()
