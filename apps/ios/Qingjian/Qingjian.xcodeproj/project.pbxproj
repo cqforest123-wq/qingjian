@@ -194,6 +194,7 @@ XZ0000000000000000000001 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 		EK0000000000000000000001 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = EK0000000000000000000003 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistribution.swift */; };
 		EO0000000000000000000001 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = EO0000000000000000000003 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistribution.swift */; };
 		ES0000000000000000000001 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = ES0000000000000000000003 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistribution.swift */; };
+		EW0000000000000000000001 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = EW0000000000000000000003 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistribution.swift */; };
 		DZ0000000000000000000001 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = DZ0000000000000000000003 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistribution.swift */; };
 		ED0000000000000000000001 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED0000000000000000000003 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistribution.swift */; };
 		EH0000000000000000000001 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = EH0000000000000000000003 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistribution.swift */; };
@@ -423,6 +424,7 @@ XZ0000000000000000000002 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 		EK0000000000000000000002 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EK0000000000000000000004 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistributionTests.swift */; };
 		EO0000000000000000000002 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EO0000000000000000000004 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistributionTests.swift */; };
 		ES0000000000000000000002 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ES0000000000000000000004 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistributionTests.swift */; };
+		EW0000000000000000000002 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EW0000000000000000000004 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistributionTests.swift */; };
 		DZ0000000000000000000002 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DZ0000000000000000000004 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistributionTests.swift */; };
 		ED0000000000000000000002 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED0000000000000000000004 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistributionTests.swift */; };
 		EH0000000000000000000002 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EH0000000000000000000004 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistributionTests.swift */; };
@@ -807,6 +809,7 @@ XZ0000000000000000000003 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 		EK0000000000000000000003 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistribution.swift; sourceTree = "<group>"; };
 		EO0000000000000000000003 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistribution.swift; sourceTree = "<group>"; };
 		ES0000000000000000000003 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstSexquinquagintupleConsonantPositionDistribution.swift; sourceTree = "<group>"; };
+		EW0000000000000000000003 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistribution.swift; sourceTree = "<group>"; };
 		DZ0000000000000000000003 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastUnquinquagintupleConsonantPositionDistribution.swift; sourceTree = "<group>"; };
 		ED0000000000000000000003 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastDuquinquagintupleConsonantPositionDistribution.swift; sourceTree = "<group>"; };
 		EH0000000000000000000003 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastTriquinquagintupleConsonantPositionDistribution.swift; sourceTree = "<group>"; };
@@ -1036,6 +1039,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 		EK0000000000000000000004 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
 		EO0000000000000000000004 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
 		ES0000000000000000000004 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstSexquinquagintupleConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
+		EW0000000000000000000004 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
 		DZ0000000000000000000004 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastUnquinquagintupleConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
 		ED0000000000000000000004 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastDuquinquagintupleConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
 		EH0000000000000000000004 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordbookEnglishLastTriquinquagintupleConsonantPositionDistributionTests.swift; sourceTree = "<group>"; };
@@ -1494,6 +1498,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 				EK0000000000000000000003 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistribution.swift */,
 				EO0000000000000000000003 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistribution.swift */,
 				ES0000000000000000000003 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistribution.swift */,
+				EW0000000000000000000003 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistribution.swift */,
 				DZ0000000000000000000003 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistribution.swift */,
 				ED0000000000000000000003 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistribution.swift */,
 				EH0000000000000000000003 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistribution.swift */,
@@ -1775,6 +1780,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 				EK0000000000000000000004 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistributionTests.swift */,
 				EO0000000000000000000004 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistributionTests.swift */,
 				ES0000000000000000000004 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistributionTests.swift */,
+				EW0000000000000000000004 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistributionTests.swift */,
 				DZ0000000000000000000004 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistributionTests.swift */,
 				ED0000000000000000000004 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistributionTests.swift */,
 				EH0000000000000000000004 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistributionTests.swift */,
@@ -2265,6 +2271,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 				EK0000000000000000000002 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistributionTests.swift in Sources */,
 				EO0000000000000000000002 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistributionTests.swift in Sources */,
 				ES0000000000000000000002 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistributionTests.swift in Sources */,
+				EW0000000000000000000002 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistributionTests.swift in Sources */,
 				DZ0000000000000000000002 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistributionTests.swift in Sources */,
 				ED0000000000000000000002 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistributionTests.swift in Sources */,
 				EH0000000000000000000002 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistributionTests.swift in Sources */,
@@ -2555,6 +2562,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 				EK0000000000000000000001 /* WordbookEnglishFirstQuattuorquinquagintupleConsonantPositionDistribution.swift in Sources */,
 				EO0000000000000000000001 /* WordbookEnglishFirstQuinquinquagintupleConsonantPositionDistribution.swift in Sources */,
 				ES0000000000000000000001 /* WordbookEnglishFirstSexquinquagintupleConsonantPositionDistribution.swift in Sources */,
+				EW0000000000000000000001 /* WordbookEnglishFirstSeptenquinquagintupleConsonantPositionDistribution.swift in Sources */,
 				DZ0000000000000000000001 /* WordbookEnglishLastUnquinquagintupleConsonantPositionDistribution.swift in Sources */,
 				ED0000000000000000000001 /* WordbookEnglishLastDuquinquagintupleConsonantPositionDistribution.swift in Sources */,
 				EH0000000000000000000001 /* WordbookEnglishLastTriquinquagintupleConsonantPositionDistribution.swift in Sources */,
@@ -2700,7 +2708,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 335;
+				CURRENT_PROJECT_VERSION = 336;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -2710,7 +2718,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.332;
+				MARKETING_VERSION = 0.3.333;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;
@@ -2765,7 +2773,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Qingjian/Qingjian.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 335;
+				CURRENT_PROJECT_VERSION = 336;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "青简";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -2775,7 +2783,7 @@ XZ0000000000000000000004 /* WordbookEnglishFirstDuodecupleVowelPositionDistribut
 				);
 				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/../prebuilt/device";
 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/../prebuilt/sim";
-				MARKETING_VERSION = 0.3.332;
+				MARKETING_VERSION = 0.3.333;
 				OTHER_LDFLAGS = "-lqingjian_ios";
 				PRODUCT_BUNDLE_IDENTIFIER = com.predestina.qingjian;
 				PRODUCT_NAME = Qingjian;
