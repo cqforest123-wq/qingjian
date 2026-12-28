@@ -2064,6 +2064,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishFirstSexagintupleConsonantPositionDistribution(words: entries.map(\.english))
     }
 
+    private var englishFirstSexagintupleVowelPositionDistribution: WordbookEnglishFirstSexagintupleVowelPositionDistribution {
+        WordbookEnglishFirstSexagintupleVowelPositionDistribution(words: entries.map(\.english))
+    }
+
     private var englishLastSexagintupleConsonantPositionDistribution: WordbookEnglishLastSexagintupleConsonantPositionDistribution {
         WordbookEnglishLastSexagintupleConsonantPositionDistribution(words: entries.map(\.english))
     }
@@ -7388,6 +7392,46 @@ struct WordbookStatisticsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+    }
+
+    @ViewBuilder
+    private var englishFirstSexagintupleVowelPositionDistributionSection: some View {
+        Section("英文首个六十连元音位置分布") {
+            ForEach(englishFirstSexagintupleVowelPositionDistribution.rows) { row in
+                HStack {
+                    Text(row.label)
+                    Spacer()
+                    Text("\(row.count)")
+                    if let percentage = row.percentage {
+                        Text(String(format: "%.1f%%", percentage))
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 52, alignment: .trailing)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if englishFirstSexagintupleVowelPositionDistribution.invalidCount > 0 {
+                HStack {
+                    Text("无效/未知（无英文字母）")
+                    Spacer()
+                    Text("\(englishFirstSexagintupleVowelPositionDistribution.invalidCount)")
+                    if let percentage = englishFirstSexagintupleVowelPositionDistribution.invalidPercentage {
+                        Text(String(format: "%.1f%%", percentage))
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 52, alignment: .trailing)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let peakLabel = englishFirstSexagintupleVowelPositionDistribution.peakLabel {
+                Text("峰值档：\(peakLabel)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Text("只统计 a-z 与 A-Z，大小写不敏感，元音只算 a、e、i、o、u，y 按辅音计；忽略空格、连字符及其他非字母字符后，按首个相邻六十元音的起始字母位置分为第 1 至第 4 位起六十连元音、第 5 位及更靠后起六十连元音、无六十连元音。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值并列时取最前一档。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder
@@ -13545,6 +13589,8 @@ struct WordbookStatisticsView: View {
             .accessibilityIdentifier("wordbook-english-first-novemquinquagintuple-consonant-position")
             englishFirstSexagintupleConsonantPositionDistributionSection
             .accessibilityIdentifier("wordbook-english-first-sexagintuple-consonant-position")
+            englishFirstSexagintupleVowelPositionDistributionSection
+            .accessibilityIdentifier("wordbook-english-first-sexagintuple-vowel-position")
             englishLastUnquinquagintupleConsonantPositionDistributionSection
             .accessibilityIdentifier("wordbook-english-last-unquinquagintuple-consonant-position")
             englishLastDuquinquagintupleConsonantPositionDistributionSection
