@@ -2124,6 +2124,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishLastQuattuorsexagintupleConsonantPositionDistribution(words: entries.map(\.english))
     }
 
+    private var englishLastQuinsexagintupleConsonantPositionDistribution: WordbookEnglishLastQuinsexagintupleConsonantPositionDistribution {
+        WordbookEnglishLastQuinsexagintupleConsonantPositionDistribution(words: entries.map(\.english))
+    }
+
     private var englishLastUnquinquagintupleConsonantPositionDistribution: WordbookEnglishLastUnquinquagintupleConsonantPositionDistribution {
         WordbookEnglishLastUnquinquagintupleConsonantPositionDistribution(words: entries.map(\.english))
     }
@@ -8063,6 +8067,46 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             Text("只统计 a-z 与 A-Z，大小写不敏感，元音只算 a、e、i、o、u，y 按辅音计；忽略空格、连字符及其他非字母字符后，按末个相邻六十四辅音的起始字母距词尾位置分为倒数第 64 至第 67 位起六十四连辅音、倒数第 68 位及更靠前起六十四连辅音、无六十四连辅音。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值并列时取最前一档。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var englishLastQuinsexagintupleConsonantPositionDistributionSection: some View {
+        Section("英文末个六十五连辅音位置分布") {
+            ForEach(englishLastQuinsexagintupleConsonantPositionDistribution.rows) { row in
+                HStack {
+                    Text(row.label)
+                    Spacer()
+                    Text("\(row.count)")
+                    if let percentage = row.percentage {
+                        Text(String(format: "%.1f%%", percentage))
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 52, alignment: .trailing)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if englishLastQuinsexagintupleConsonantPositionDistribution.invalidCount > 0 {
+                HStack {
+                    Text("无效/未知（无英文字母）")
+                    Spacer()
+                    Text("\(englishLastQuinsexagintupleConsonantPositionDistribution.invalidCount)")
+                    if let percentage = englishLastQuinsexagintupleConsonantPositionDistribution.invalidPercentage {
+                        Text(String(format: "%.1f%%", percentage))
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 52, alignment: .trailing)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let peakLabel = englishLastQuinsexagintupleConsonantPositionDistribution.peakLabel {
+                Text("峰值档：\(peakLabel)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Text("只统计 a-z 与 A-Z，大小写不敏感，元音只算 a、e、i、o、u，y 按辅音计；忽略空格、连字符及其他非字母字符后，按末个相邻六十五辅音的起始字母距词尾位置分为倒数第 65 至第 68 位起六十五连辅音、倒数第 69 位及更靠前起六十五连辅音、无六十五连辅音。无英文字母的条目单列为无效/未知，占比按生词总数计算；峰值并列时取最前一档。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -14431,6 +14475,8 @@ struct WordbookStatisticsView: View {
             .accessibilityIdentifier("wordbook-english-last-tresexagintuple-consonant-position")
             englishLastQuattuorsexagintupleConsonantPositionDistributionSection
             .accessibilityIdentifier("wordbook-english-last-quattuorsexagintuple-consonant-position")
+            englishLastQuinsexagintupleConsonantPositionDistributionSection
+            .accessibilityIdentifier("wordbook-english-last-quinsexagintuple-consonant-position")
             englishFirstUnquinquagintupleVowelPositionDistributionSection
             .accessibilityIdentifier("wordbook-english-first-unquinquagintuple-vowel-position")
             englishFirstDuquinquagintupleVowelPositionDistributionSection
