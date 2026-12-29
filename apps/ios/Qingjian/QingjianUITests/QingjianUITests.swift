@@ -64,6 +64,30 @@ final class QingjianUITests: XCTestCase {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
 
+    /// 等待开关 value 变为期望值。tap 后立即读 value 偶发读到旧值（R286 定责：
+    /// 基线与当前树同型偶发失败），断言前先等状态落定，口径同文件 expectation 先例。
+    @discardableResult
+    private func waitForSwitchValue(_ element: XCUIElement, equals expected: String,
+                                    timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "value == %@", expected)
+        let exp = expectation(for: predicate, evaluatedWith: element, handler: nil)
+        return XCTWaiter.wait(for: [exp], timeout: timeout) == .completed
+    }
+
+    /// 点开关直到 value 落到期望值：单次 tap 偶发未生效（R286 定责：基线与当前树
+    /// 同型偶发；失败 run 中开关仅边缘 hittable 时连点 3 次均未生效，故调用方须先
+    /// scrollIntoView 把开关带入安全区），等待未达则重点，最多 3 次；最终状态仍断言。
+    @discardableResult
+    private func tapSwitchUntil(_ element: XCUIElement, equals expected: String,
+                                attempts: Int = 3) -> Bool {
+        for _ in 0..<attempts {
+            if element.value as? String == expected { return true }
+            tapSwitch(element)
+            if waitForSwitchValue(element, equals: expected, timeout: 3) { return true }
+        }
+        return element.value as? String == expected
+    }
+
     private func scrollUntilVisible(_ element: XCUIElement, in app: XCUIApplication,
                                     maxSwipes: Int = 12) -> Bool {
         let window = app.windows.firstMatch
@@ -5920,22 +5944,28 @@ final class QingjianUITests: XCTestCase {
 
         let toggle = app.switches["fuzzyToggle_z_zh"]
         XCTAssertTrue(scrollUntilHittable(toggle, in: app), "z_zh 开关应滚动到屏内")
+        XCTAssertTrue(scrollIntoView(toggle, in: app), "z_zh 开关应完整进入安全区")
         let wasOn = toggle.value as? String == "1"
-        if wasOn { tapSwitch(toggle) }
+        if wasOn {
+            XCTAssertTrue(tapSwitchUntil(toggle, equals: "0"), "z_zh 应先关闭")
+        }
         XCTAssertTrue(scrollUntilHittable(toggle, in: app))
-        tapSwitch(toggle)
+        XCTAssertTrue(tapSwitchUntil(toggle, equals: "1"), "z_zh 应打开")
         XCTAssertEqual(toggle.value as? String, "1", "z_zh 应打开")
 
         app.terminate()
         app.launch()
         let relaunchedToggle = app.switches["fuzzyToggle_z_zh"]
         XCTAssertTrue(scrollUntilHittable(relaunchedToggle, in: app), "重启后 z_zh 开关应滚动到屏内")
+        XCTAssertTrue(scrollIntoView(relaunchedToggle, in: app), "重启后 z_zh 开关应完整进入安全区")
+        XCTAssertTrue(waitForSwitchValue(relaunchedToggle, equals: "1"), "重启后 z_zh 应保留开启状态")
         XCTAssertEqual(relaunchedToggle.value as? String, "1", "重启后 z_zh 应保留开启状态")
-        tapSwitch(relaunchedToggle)
         if wasOn {
-            tapSwitch(relaunchedToggle)
+            XCTAssertTrue(tapSwitchUntil(relaunchedToggle, equals: "0"), "z_zh 应先关闭再恢复")
+            XCTAssertTrue(tapSwitchUntil(relaunchedToggle, equals: "1"), "恢复测试前的 z_zh 状态")
             XCTAssertEqual(relaunchedToggle.value as? String, "1", "恢复测试前的 z_zh 状态")
         } else {
+            XCTAssertTrue(tapSwitchUntil(relaunchedToggle, equals: "0"), "测试结束时关闭 z_zh")
             XCTAssertEqual(relaunchedToggle.value as? String, "0", "测试结束时关闭 z_zh")
         }
     }
