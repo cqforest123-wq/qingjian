@@ -2100,6 +2100,10 @@ struct WordbookStatisticsView: View {
         WordbookEnglishFirstDuoseptuagintupleConsonantPositionDistribution(words: entries.map(\.english))
     }
 
+    private var englishFirstTreseptuagintupleConsonantPositionDistribution: WordbookEnglishFirstTreseptuagintupleConsonantPositionDistribution {
+        WordbookEnglishFirstTreseptuagintupleConsonantPositionDistribution(words: entries.map(\.english))
+    }
+
     private var englishFirstOctosexagintupleConsonantPositionDistribution: WordbookEnglishFirstOctosexagintupleConsonantPositionDistribution {
         WordbookEnglishFirstOctosexagintupleConsonantPositionDistribution(words: entries.map(\.english))
     }
@@ -7911,6 +7915,48 @@ struct WordbookStatisticsView: View {
                     .foregroundStyle(.secondary)
             }
             Text("只保留 a-z 和 A-Z，不区分大小写。元音只算 a、e、i、o、u，y 按辅音计。从词首查找首次连续出现的 72 个辅音，按起始字母的位置分档。第 1 至第 4 位各为一档，第 5 位及以后合为一档。未找到的词归入“无七十二连辅音”，没有英文字母的条目单列为无效/未知。占比按生词总数计算，峰值并列时取最前一档。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var englishFirstTreseptuagintupleConsonantPositionDistributionSection: some View {
+        let distribution = englishFirstTreseptuagintupleConsonantPositionDistribution
+        Section("英文首个七十三连辅音位置分布") {
+            ForEach(distribution.rows) { row in
+                HStack {
+                    Text(row.label)
+                    Spacer()
+                    Text("\(row.count)")
+                    if let percentage = row.percentage {
+                        Text(String(format: "%.1f%%", percentage))
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 52, alignment: .trailing)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("wordbookEnglishFirstTreseptuagintupleConsonantPositionDistribution_\(row.id)")
+            }
+            if distribution.invalidCount > 0 {
+                HStack {
+                    Text("无效/未知（无英文字母）")
+                    Spacer()
+                    Text("\(distribution.invalidCount)")
+                    if let percentage = distribution.invalidPercentage {
+                        Text(String(format: "%.1f%%", percentage))
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 52, alignment: .trailing)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let peakLabel = distribution.peakLabel {
+                Text("峰值档：\(peakLabel)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Text("只保留 a-z 和 A-Z，不区分大小写。元音只算 a、e、i、o、u，y 按辅音计。从词首查找首次连续出现的 73 个辅音，按起始字母的位置分档。第 1 至第 4 位各为一档，第 5 位及以后合为一档。未找到的词归入“无七十三连辅音”，没有英文字母的条目单列为无效/未知。占比按生词总数计算，峰值并列时取最前一档。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -15785,6 +15831,8 @@ struct WordbookStatisticsView: View {
             .accessibilityIdentifier("wordbook-english-first-unseptuagintuple-consonant-position")
             englishFirstDuoseptuagintupleConsonantPositionDistributionSection
             .accessibilityIdentifier("wordbook-english-first-duoseptuagintuple-consonant-position")
+            englishFirstTreseptuagintupleConsonantPositionDistributionSection
+            .accessibilityIdentifier("wordbook-english-first-treseptuagintuple-consonant-position")
             englishFirstOctosexagintupleConsonantPositionDistributionSection
             .accessibilityIdentifier("wordbook-english-first-octosexagintuple-consonant-position")
             englishFirstSexsexagintupleVowelPositionDistributionSection
