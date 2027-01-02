@@ -9242,6 +9242,26 @@ final class QingjianUITests: XCTestCase {
         XCTAssertTrue(firstRow.label.contains(firstRowLabel))
     }
 
+    func testWordbookStatisticsShowsWordbookEnglishLastNovemseptuagintupleConsonantPositionDistribution() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchEnvironment["QINGJIAN_SEED_REVIEW"] = "1"
+        app.launch()
+        let statsLink = app.buttons["wordbookStatisticsLink"]
+        XCTAssertTrue(scrollIntoView(statsLink, in: app), "复习统计入口应存在且可点击")
+        statsLink.tap()
+
+        let section = app.staticTexts["英文末个七十九连辅音位置分布"]
+        XCTAssertTrue(scrollIntoView(section, in: app, maxSteps: 2000), "英文末个七十九连辅音位置分布 Section 标题应可见")
+        XCTAssertTrue(section.exists)
+        let firstRowLabel = "倒数第 79 位起七十九连辅音"
+        let firstRow = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", firstRowLabel)).firstMatch
+        XCTAssertTrue(scrollIntoView(firstRow, in: app, maxSteps: 2000), "英文末个七十九连辅音位置分布首行应可见")
+        XCTAssertTrue(firstRow.exists)
+        XCTAssertTrue(firstRow.label.contains(firstRowLabel))
+    }
+
     func testWordbookStatisticsShowsWordbookEnglishLastUnseptuagintupleVowelPositionDistribution() throws {
         let app = XCUIApplication()
         app.terminate()
